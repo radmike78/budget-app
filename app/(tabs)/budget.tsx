@@ -132,6 +132,7 @@ export default function BudgetScreen() {
               </View>
             ))}
           </Card>
+          <ListItem style={{ marginTop: spacing.sm }} title={t.trendsTitle} subtitle={t.trendsSub} onPress={() => router.push('/trends')} />
         </>
       ) : null}
 

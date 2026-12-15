@@ -24,6 +24,9 @@ export function VoicePicker({ compact = false }: { compact?: boolean }) {
   const attitude = settings?.attitude ?? 'playful';
   const gender = settings?.voiceGender ?? 'female';
   const currency = settings?.currency ?? 'USD';
+  // The voices' lines exist in English only. In any other app language the choice is not shown at all, rather
+  // than offered and then silent; the spoken voice for answers is a setting in every language.
+  const personasHere = languageCode === 'en';
 
   const personas: { value: Voice; label: string; desc: string }[] = [
     { value: 'friend', label: t.voiceFriend, desc: t.voiceDescFriend },
@@ -42,8 +45,8 @@ export function VoicePicker({ compact = false }: { compact?: boolean }) {
       <Text variant="label" style={{ marginBottom: spacing.sm }}>{t.voiceGender}</Text>
       <Segmented<VoiceGender> value={gender} onChange={(voiceGender) => updateSettings({ voiceGender })} options={[{ value: 'female', label: t.voiceFemale }, { value: 'male', label: t.voiceMale }]} />
 
-      <Text variant="label" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>{t.voice}</Text>
-      {personas.map((p) => {
+      {personasHere ? <Text variant="label" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>{t.voice}</Text> : null}
+      {(personasHere ? personas : []).map((p) => {
         const selected = voice === p.value;
         return (
           <Pressable key={p.value} accessibilityRole="button" accessibilityState={{ selected }} aria-selected={selected} onPress={() => updateSettings({ voice: p.value })}>
@@ -55,7 +58,7 @@ export function VoicePicker({ compact = false }: { compact?: boolean }) {
         );
       })}
 
-      {voice !== 'plain' ? (
+      {personasHere && voice !== 'plain' ? (
         <View style={{ marginTop: spacing.md }}>
           <Text variant="label" style={{ marginBottom: spacing.sm }}>{t.attitude}</Text>
           <Segmented<Attitude> value={attitude} onChange={(a) => updateSettings({ attitude: a })} options={[{ value: 'nice', label: t.attitudeNice }, { value: 'playful', label: t.attitudePlayful }, { value: 'spicy', label: t.attitudeSpicy }]} />
@@ -69,10 +72,9 @@ export function VoicePicker({ compact = false }: { compact?: boolean }) {
               </Row>
             </Card>
           ) : null}
-          {languageCode !== 'en' ? <Text variant="small" style={{ marginTop: spacing.sm }}>{t.voiceEnglishOnly}</Text> : null}
         </View>
       ) : null}
-      <Text variant="small" style={{ marginTop: spacing.md }}>{t.voiceSub}</Text>
+      {personasHere ? <Text variant="small" style={{ marginTop: spacing.md }}>{t.voiceSub}</Text> : null}
     </View>
   );
 }
@@ -81,7 +83,10 @@ export function VoicePicker({ compact = false }: { compact?: boolean }) {
 export function useVoiceSummary(): string {
   const t = useT();
   const settings = useAppStore((s) => s.settings);
+  const languageCode = useLanguageCode();
   if (!settings) return '';
+  // Outside English only the spoken voice is a choice.
+  if (languageCode !== 'en') return settings.voiceGender === 'male' ? t.voiceMale : t.voiceFemale;
   const voice = { plain: t.voicePlain, friend: t.voiceFriend, coach: t.voiceCoach, roaster: t.voiceRoaster }[settings.voice];
   const attitude = { nice: t.attitudeNice, playful: t.attitudePlayful, spicy: t.attitudeSpicy }[settings.attitude];
   const gender = settings.voiceGender === 'male' ? t.voiceMale : t.voiceFemale;

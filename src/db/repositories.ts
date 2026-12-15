@@ -300,6 +300,21 @@ export async function lifetimeTotals(db: DB): Promise<{ income: number; expenses
   };
 }
 
+/** How many entries the person logged themselves (not imported, not logged by a repeating rule), and the earliest day. */
+export async function ownEntryStats(db: DB): Promise<{ entries: number; firstDay: string | null }> {
+  const row = await db.getFirstAsync<{ n: number; first: string | null }>('SELECT COUNT(*) AS n, MIN(occurred_at) AS first FROM transactions WHERE import_id IS NULL AND is_recurring_instance = 0');
+  return { entries: row?.n ?? 0, firstDay: row?.first ?? null };
+}
+
+/** Money per day, category and direction in a range, for the view across periods. */
+export async function dayTotals(db: DB, from: string, to: string): Promise<{ day: string; categoryId: string | null; type: TxType; total: number }[]> {
+  const rows = await db.getAllAsync<{ category_id: string | null; occurred_at: string; type: TxType; total: number }>(
+    'SELECT category_id, occurred_at, type, SUM(amount) AS total FROM transactions WHERE occurred_at BETWEEN ? AND ? GROUP BY category_id, occurred_at, type',
+    [from, to],
+  );
+  return rows.map((r) => ({ day: r.occurred_at, categoryId: r.category_id, type: r.type, total: cents(r.total) }));
+}
+
 // ---------- categories ----------
 
 export async function allCategories(db: DB): Promise<Category[]> {

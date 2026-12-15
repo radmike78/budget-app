@@ -17,6 +17,8 @@ export interface DateFormat {
   weekdaysShort: string[];
   longDate: (day: number, month: string, year: number | null) => string;
   shortDate: (day: number, monthShort: string, weekdayShort: string | null, year: number | null) => string;
+  /** A day with its month and nothing else ("Oct 3"), for places with room for little: under a bar in a chart. */
+  dayMonth?: (day: number, monthShort: string) => string;
   monthYear: (month: string, year: number) => string;
   /** The day a week starts on: 0 Sunday (US, Japan, Korea), 1 Monday (most of Europe, China). */
   firstDay?: 0 | 1;
@@ -32,6 +34,7 @@ export const EN_DATE_FORMAT: DateFormat = {
   weekdaysShort: DAY_NAMES.map((d) => d.slice(0, 3)),
   longDate: (day, month, year) => (year ? `${month} ${day}, ${year}` : `${month} ${day}`),
   shortDate: (day, monthShort, weekdayShort, year) => (year ? `${monthShort} ${day}, ${year}` : `${weekdayShort}, ${monthShort} ${day}`),
+  dayMonth: (day, monthShort) => `${monthShort} ${day}`,
   monthYear: (month, year) => `${month} ${year}`,
 };
 

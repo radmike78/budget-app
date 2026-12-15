@@ -51,6 +51,8 @@ export default function HomeScreen() {
     // The voices speak English only, and only under the same rule as answers to questions.
     const mode = settings?.answerMode ?? 'auto';
     if (line && (mode === 'speak' || (mode === 'auto' && lastSource === 'voice'))) speak(line, 'en', settings?.voiceGender ?? 'female');
+    // A while after the save, never over the toast: the one-time question about a rating, when it is due.
+    setTimeout(() => { useAppStore.getState().maybeAskForReview().catch(() => {}); }, 4000);
   };
 
   // Today always shows the period that contains today, even after browsing older ones on the Budget tab.

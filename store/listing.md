@@ -15,6 +15,8 @@ No bank linking. No ads. No subscriptions. Just tell it what you spent.
 
 Free for 30 days, with no card and nothing that turns into anything. After that, one purchase keeps it going for good. The price is shown up front and never changes after you buy.
 
+Other voice budget apps send what you say to a server and bill you every month. OnlyBudget does neither. It works out what you said on the phone itself, in eight languages, with no account and no bank linking, and it costs one price, once.
+
 OnlyBudget is a budget you talk to. Tap the mic (or type) and say it the way you'd say it to a friend:
 
 - "spent 12 on lunch"
@@ -135,7 +137,7 @@ Store settings: category **Finance**, tags *budget* and *expense tracker*; conta
 ## Pricing
 Free to install, with a 30-day trial of the whole app and one one-time in-app purchase after it. No subscription, no renewal, no other products.
 
-- **Product `full_unlock`** (non-consumable, both stores): the one-time purchase. Suggested $4.99; both stores localise it per country. Same product id and the same price tier on both.
+- **Product `full_unlock`** (non-consumable, both stores): the one-time purchase. Suggested $9.99, or $4.99 as a launch price that the listing states will end; apps that charge for voice entry do so monthly (one asks $5.99 a month), so a single price near two months of theirs is still the cheaper offer. Both stores localise it per country. Same product id and the same price tier on both.
 - **Product `trial_30`** (App Store only, non-consumable at price tier 0, display name "30-day Trial"): Apple's way of recording a time-based trial for non-subscription apps (Guideline 3.1.1). The app takes it quietly on first run; if the person declines the sheet, the trial runs on local dates anyway.
 - The trial: the whole app for 30 days from the first open. After it, everything already entered stays readable, askable and exportable, and adding new entries, goals, reminders, repeating entries, debts or imports needs the purchase. Erasing the app's data does not restart the month, and a clock set back does not stretch it.
 - The listing text must say so (Apple: the trial's length, what stops, and the price, before the trial starts). The first onboarding page states it, and so does Settings → Your purchase.

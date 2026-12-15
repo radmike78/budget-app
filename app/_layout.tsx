@@ -103,6 +103,7 @@ export default function RootLayout() {
           <Stack.Screen name="category/[id]" options={{ title: t.category, presentation: 'modal', ...modalClose }} />
           <Stack.Screen name="goal/[id]" options={{ title: t.goalTitle, presentation: 'modal', ...modalClose }} />
           <Stack.Screen name="recurring/index" options={{ title: t.repeatingEntries }} />
+          <Stack.Screen name="trends" options={{ title: t.trendsTitle }} />
           <Stack.Screen name="recurring/[id]" options={{ title: t.repeatingEntry, presentation: 'modal', ...modalClose }} />
           <Stack.Screen name="settings/help" options={{ title: t.help }} />
           <Stack.Screen name="settings/voice" options={{ title: t.voice }} />
