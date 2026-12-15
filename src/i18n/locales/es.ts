@@ -144,7 +144,7 @@ export const es: LocaleDef = {
     correctionRemoved: (amount, what) => (what ? `Quitado: ${what}, ${amount}. Deshacer lo devuelve.` : `Quitado: ${amount}. Deshacer lo devuelve.`),
     // several entries in one go
     multiTitle: (n: number) => `${n} movimientos`,
-    multiIntro: 'Revisa cada una y guárdalas juntas. Toca una categoría para cambiarla.',
+    multiIntro: 'Revisa cada uno y guárdalos juntos. Toca una categoría para cambiarla.',
     saveAll: 'Guardar todo',
     entryRemoved: 'Quitada. No se guardó nada.',
     toastLoggedMany: (n: number, out: string | null, inc: string | null) => `${n === 1 ? 'Registrado 1 movimiento' : `Registrados ${n} movimientos`}${out ? ` · ${out} de salida` : ''}${inc ? ` · ${inc} de entrada` : ''}.`,

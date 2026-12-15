@@ -12,6 +12,13 @@ const labels = zh.s.categoryNames as Record<string, string>;
 const FOOD = ['groceries', 'dining'];
 
 const expenses: Case[] = [
+  // 毛 and 钱 are money words only on their own; a verb is taken out of the note where it stands.
+  ['毛衣150', { type: 'expense', amount: 150, note: '毛衣' }],
+  ['毛巾20', { type: 'expense', amount: 20, note: '毛巾' }],
+  ['钱包200', { type: 'expense', amount: 200, note: '钱包' }],
+  ['午饭花了12块', { type: 'expense', amount: 12, categoryId: 'dining', note: '午饭' }],
+  ['午饭花了12块5毛', { type: 'expense', amount: 12.5, categoryId: 'dining', note: '午饭' }],
+  ['午饭20块钱', { type: 'expense', amount: 20, categoryId: 'dining', note: '午饭' }],
   // eating and drinking out
   ['午饭花了35', { kind: 'transaction', type: 'expense', amount: 35, categoryId: 'dining' }],
   ['午饭35块', { kind: 'transaction', type: 'expense', amount: 35, categoryId: 'dining' }],

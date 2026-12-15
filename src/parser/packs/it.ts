@@ -38,10 +38,15 @@ const baseNumberWords = makeNumberWords({
  * Dictation writes "dodici e cinquanta" as "12 e 50" and "un euro e venti" as "un euro e 20": the first is one
  * amount with cents (an Italian list says "pranzo 12 e caffè 2", never two bare numbers around "e"), the second
  * needs "un" read as 1 before a currency word so the cents merge. A clock time ("alle 9 e 30") is left alone.
+ * "12 e 50 di benzina" is still twelve fifty of petrol.
  */
+/** Words before a number that are not the thing bought: after them "12 e 50 di benzina" is still one amount. */
+const NOT_A_THING = /(?<![\p{L}])(?:speso|spesi|spesa|pagato|pagati|pagata|costato|costata|costati|costa|costano|dato|dati|messo|messi|versato|versati|ricevuto|ricevuti|preso|presi|guadagnato|guadagnati|incassato|sono|erano|era|è|di|da|per|a|circa|quasi|solo|totale|euro|ho|abbiamo|ha) $/u;
 const numberWords = (text: string): string => baseNumberWords(text)
   .replace(/(?<![\p{L}])un(?= (?:euro|euri|dollar[oi]|franc[oi])(?![\p{L}]))/gu, '1')
-  .replace(/(?<!(?:alle|ore|le|dalle) )(?<![\d.,])(\d{1,4}) e (\d{2})(?![\d.,:])(?! ?(?:euro|euri|€|cent|centesim[oi]|anni|giorni|mesi|settimane|ore|minuti|persone|volte)(?![\p{L}]))/gu, '$1.$2');
+  .replace(/(?<!(?:alle|ore|le|dalle) )(?<![\d.,])(\d{1,4}) e (\d{2})(?![\d.,:])(?! ?(?:euro|euri|€|cent|centesim[oi]|anni|giorni|mesi|settimane|ore|minuti|persone|volte)(?![\p{L}]))/gu, (whole: string, units: string, cents: string, at: number, all: string) =>
+    // "parcheggio 4 e 30 per un maglione": the first number has its own thing before it and the second its own after, so they are two amounts.
+    /[\p{L}] $/u.test(all.slice(0, at)) && !NOT_A_THING.test(all.slice(0, at)) && /^ (?:per|di|del|dello|della|dei|degli|delle|dell') ?[\p{L}]/u.test(all.slice(at + whole.length)) ? whole : `${units}.${cents}`);
 
 /**
  * "ristoranti" is "ristorante", "pizze" is "pizza": the singular a plural may stand for. "spese" is spending itself,
