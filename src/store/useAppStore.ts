@@ -20,6 +20,8 @@ import { setApiKey } from '@/lib/secrets';
 import { cancelAllReminderNotifications, cancelDailyReminder, cancelReminderNotification, isDailyReminderScheduled, needsRearm, nextOccurrence, notificationPermissionState, scheduleDailyReminder, scheduleReminderNotification, scheduledReminderIds, type PermissionState } from '@/lib/reminders';
 import { sweepExportCache } from '@/lib/files';
 import { buildBackup } from '@/lib/export';
+import { shouldAskForReview } from '@/lib/reviewPrompt';
+import { askForReview } from '@/lib/storeReview';
 import { offersPhoneRestore, readPhoneBackup, shouldWritePhoneBackup, wrapPhoneBackup } from '@/lib/phoneBackup';
 import { deletePhoneBackupFile, phoneBackupSupported, readPhoneBackupFile, writePhoneBackupFile } from '@/lib/phoneBackupFile';
 import { earlierDay, firstDayNeedsReset, licenseFrom, type License, trialRestartsForBuild } from '@/lib/trial';
@@ -133,6 +135,8 @@ interface AppState {
   /** The day "Not now" was tapped on the backup line, or null. */
   backupNudgeDismissedOn: string | null;
   dismissBackupNudge: () => Promise<void>;
+  /** After a save: asks once, ever, for a rating through the store's own sheet, when the app has been used a while. */
+  maybeAskForReview: () => Promise<void>;
   /** The copy of the database made before the last schema update, or null (always null on the web). */
   snapshot: SnapshotInfo | null;
   refreshSnapshot: () => Promise<void>;
@@ -1017,6 +1021,18 @@ export const useAppStore = create<AppState>((set, get) => ({
       await get().refreshLicense();
     }
     return 'none';
+  },
+
+  maybeAskForReview: async () => {
+    if (Platform.OS === 'web') return;
+    const db = await getDb();
+    const askedOn = await repo.getAppState(db, 'review.askedOn');
+    if (askedOn) return;
+    const { entries, firstDay } = await repo.ownEntryStats(db);
+    if (!shouldAskForReview({ entries, firstEntryDay: firstDay, askedOn, today: today(), trialEnded: get().license?.state === 'ended' })) return;
+    // Written first: whatever the store does with the request, the app never asks a second time.
+    await repo.setAppState(db, 'review.askedOn', today());
+    await askForReview();
   },
 
   dismissBackupNudge: async () => {

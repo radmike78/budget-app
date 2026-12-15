@@ -67,6 +67,13 @@ describe('release switches', () => {
     expect(read('docs/PRIVACY.md')).toMatch(/switched off in the code\s+for this release/);
     expect(read('docs/PRIVACY.md')).not.toMatch(/api\.anthropic\.com/);
   });
+  it('with Smart parsing off, the bundler leaves its model SDK out of the app', () => {
+    const metro = read('metro.config.js');
+    expect(metro).toContain("moduleName === '@anthropic-ai/sdk'");
+    expect(metro).toContain("return { type: 'empty' }");
+    // Only the one module that would call the model may import the SDK.
+    for (const f of ['src/components/useEntryFlow.ts', 'app/settings/smart.tsx', 'src/store/useAppStore.ts']) expect(read(f)).not.toContain('@anthropic-ai/sdk');
+  });
   it('no build profile turns on the browser preview of the phone backup', () => {
     expect(read('eas.json')).not.toContain('EXPO_PUBLIC_PREVIEW_PHONE_BACKUP');
     expect(read('package.json')).not.toContain('EXPO_PUBLIC_PREVIEW_PHONE_BACKUP');
@@ -100,7 +107,7 @@ describe('the free month and the purchase', () => {
     expect(read('src/lib/purchases.web.ts')).toMatch(/unlocked: true/);
   });
   it('erasing everything keeps the trial dates and the unlock', () => {
-    expect(read('src/db/database.ts')).toMatch(/DELETE FROM app_state WHERE key NOT IN \('trial\.firstSeen', 'trial\.latestSeen', 'license\.unlocked', 'trial\.noticeSeen', 'backup\.nudgeSeen', 'trial\.profile'\)/);
+    expect(read('src/db/database.ts')).toMatch(/DELETE FROM app_state WHERE key NOT IN \('trial\.firstSeen', 'trial\.latestSeen', 'license\.unlocked', 'trial\.noticeSeen', 'backup\.nudgeSeen', 'trial\.profile', 'review\.askedOn'\)/);
   });
   it('after the month only adding is gated: the bar, new goals, new repeating entries, imports and new debts', () => {
     for (const f of ['app/(tabs)/index.tsx', 'app/goal/[id].tsx', 'app/recurring/[id].tsx', 'app/import/index.tsx', 'app/debts/index.tsx']) expect(read(f)).toMatch(/useAdding\(\)/);
@@ -124,5 +131,8 @@ describe('help topics on the web build', () => {
     expect(en[19][0]).toBe('The free month and the purchase');
     for (const l of Object.values(LOCALES)) expect(l.s.helpTopics).toHaveLength(en.length);
     expect(read('app/settings/help.tsx')).toMatch(/WEB_HIDDEN_TOPICS = new Set\(\[16, 17, 19\]\)/);
+    // The talking voices exist in English only, and so does their topic.
+    expect(en[13][0]).toBe('A voice that talks back');
+    expect(read('app/settings/help.tsx')).toMatch(/ENGLISH_ONLY_TOPICS = new Set\(\[13\]\)/);
   });
 });
