@@ -5,6 +5,7 @@ import { applyRules } from './dateRules';
 import { nextMonthDay, nextWeekday, pad2 } from './reminderRules';
 import { parseVoiceCommand, type VoiceCommand } from './commandRules';
 import { parseQuestion, type ParsedQuestion, type QuestionPeriod } from './questionRules';
+import { accountSaid, balanceAsked } from './accountRules';
 import { normalizeDecimalComma } from './numbers';
 import { getPack } from './packs';
 import type { LanguagePack } from './types';
@@ -58,6 +59,8 @@ export interface ParseResult {
   repeat: Frequency | null;
   /** Set when the card edits an entry that is already saved rather than adding a new one. */
   editOf?: Transaction | null;
+  /** The account named in the sentence ("with cash"); absent when none was, and the card then offers the default one. */
+  accountId?: string;
   /** 0..1 overall confidence in the parse */
   confidence: number;
   /** True when the app should ask the user to check the result more carefully (or escalate to Tier 2). */
@@ -83,6 +86,8 @@ export interface ParseContext {
   currency?: string;
   /** The repeating entries' names (note, else category name), lower-cased, so "pause netflix" is a command only when there is one to pause. */
   ruleNames?: string[];
+  /** The person's accounts, when they keep any: "lunch 12 with cash" names one, "what's my balance" asks about them. */
+  accounts?: { id: string; name: string }[];
 }
 
 /** Hint identifiers; the UI maps these to translated sentences. */
@@ -1167,11 +1172,43 @@ function cleanTarget(words: string, pack: LanguagePack): string | null {
   return s && !/^\d/.test(s) ? s.toLowerCase() : null;
 }
 
+const ENTRY_KINDS = new Set<ParseKind>(['transaction', 'unknown', 'contribution']);
+
+/**
+ * Everything said in one go. With accounts, a sentence that names one ("lunch 12 with cash") is read without
+ * those words and the entries carry the account; anything that is not an entry is read whole, as ever.
+ */
 export function parseEntries(input: string, ctx: ParseContext): ParseResult[] {
+  const whole = parseAll(input, ctx);
+  if (!ctx.accounts?.length || !whole.every((r) => ENTRY_KINDS.has(r.kind))) return whole;
+  const pack = getPack(ctx.language);
+  const said = accountSaid(input.trim(), ctx.accounts, pack.account, pack.tokenizer === 'space');
+  if (!said) return whole;
+  const rest = parseAll(said.rest, ctx);
+  if (!rest.every((r) => ENTRY_KINDS.has(r.kind))) return whole;
+  // "put 300 into savings" is money put away, not spending from the savings account: an account money goes into counts only for money in.
+  if (said.how === 'toward' && !rest.every((r) => r.type === 'income' && r.kind !== 'contribution')) return whole;
+  // "in cash" names an account, "put 50 in savings" a category, "paid 200 on the card" a debt: the looser words count
+  // only when the entry is the same without the name, or still knows its category without it.
+  if (said.how === 'loose' && !(rest.length === whole.length && rest.every((r, i) => {
+    const w = whole[i];
+    return r.kind === w.kind && r.type === w.type && r.amount === w.amount && r.goalId === w.goalId && (r.categoryId === w.categoryId || r.categoryConfidence >= 0.5);
+  }))) return whole;
+  return rest.map((r) => ({ ...r, accountId: said.accountId }));
+}
+
+function parseAll(input: string, ctx: ParseContext): ParseResult[] {
   const pack = getPack(ctx.language);
   const raw = input.trim();
   if (!raw) return [baseResult(raw, ctx.today)];
   const question = parseQuestionText(raw, ctx, pack);
+  // "what's my balance", "how much is in checking": only for someone who keeps accounts, and never with an amount said.
+  if (ctx.accounts?.length && raw.length <= MAX_QUESTION_LENGTH) {
+    const q = question?.question;
+    const bare = !q || (q.ask === 'left' && !q.categoryId && !q.categoryIds && !q.target);
+    const balance = balanceAsked(prepare(raw, pack), ctx.accounts, pack.account, pack.tokenizer === 'space', bare);
+    if (balance) return [{ ...baseResult(raw, ctx.today), kind: 'question', question: { type: 'expense', ask: 'balance', period: 'all', periodDefaulted: true, target: null, categoryId: null, categoryIds: null, fallbackCategoryId: null, accountId: balance.accountId }, confidence: 1, needsReview: false }];
+  }
   // A plan ("set my groceries budget to 400") opens the plan card; money someone owes is answered. Neither is an entry nor a correction.
   if (question?.question?.ask === 'plan') {
     const q = question.question;

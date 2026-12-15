@@ -7,6 +7,7 @@ import { friendlyDate, monthKey, monthName, today } from '@/lib/dates';
 import { goalProgress, isWholeMonth } from '@/lib/plain';
 import { periodContaining, samePeriod } from '@/lib/periods';
 import { upcomingBills } from '@/lib/safeToSpend';
+import { totalBalance } from '@/lib/accounts';
 import { compareWeeks } from '@/lib/recap';
 import { PeriodCard } from '@/components/PeriodCard';
 import { categoryName, useDateFormat, useLanguageCode, useLocale, useMoney, useT } from '@/i18n';
@@ -19,7 +20,7 @@ import { MultiConfirmationCard } from '@/components/MultiConfirmationCard';
 import { CarryQuestions } from '@/components/CarryQuestions';
 import { TransactionRow } from '@/components/TransactionRow';
 import { useEntryFlow } from '@/components/useEntryFlow';
-import { Button, Card, Chip, ChipRow, EmptyState, ProgressBar, Row, Screen, SectionTitle, Spacer, Text } from '@/components/ui';
+import { Button, Card, Chip, ChipRow, EmptyState, ListItem, ProgressBar, Row, Screen, SectionTitle, Spacer, Text } from '@/components/ui';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -34,6 +35,8 @@ export default function HomeScreen() {
   const categories = useAppStore((s) => s.categories);
   const recent = useAppStore((s) => s.recent);
   const goals = useAppStore((s) => s.goals);
+  const accounts = useAppStore((s) => s.accounts);
+  const accountBalances = useAppStore((s) => s.accountBalances);
   const lifetime = useAppStore((s) => s.lifetime);
   const recap = useAppStore((s) => s.recap);
   const review = useAppStore((s) => s.review);
@@ -161,7 +164,16 @@ export default function HomeScreen() {
           </Card>
         );
       })()}
-      {balance ? <Text variant="small" style={{ marginTop: spacing.sm }}>{balance}</Text> : null}
+      {accounts.length > 0 ? (
+        // With accounts, what each holds takes the place of the one running balance.
+        <ListItem
+          style={{ marginTop: spacing.sm }}
+          title={accounts.length === 1 ? accounts[0].name : t.accountsTotal}
+          subtitle={accounts.length === 1 ? null : accounts.slice(0, 4).map((a) => `${a.name} ${money(accountBalances[a.id] ?? a.startingBalance, { compact: true })}`).join(' · ')}
+          right={<Text variant="money">{money(totalBalance(accounts, accountBalances), { compact: true })}</Text>}
+          onPress={() => router.push('/accounts')}
+        />
+      ) : balance ? <Text variant="small" style={{ marginTop: spacing.sm }}>{balance}</Text> : null}
 
       <CarryQuestions />
 

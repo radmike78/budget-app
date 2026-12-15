@@ -339,5 +339,13 @@ export const en: LanguagePack = {
     // ("no wait that was 14", "oops, that was 14": an opener makes "that was" a fix; a bare "that was 40 for gas" is an entry.)
     lead: /^(?:(?:oh|oops|sorry|wait|hmm|my bad|ok|okay|no|nope|nah)[, ]+)*(?:actually[, ]+(?:it was|that was|it's|that's|it is|that is|make (?:that|it)|change (?:that|it)(?: to)?|it should be|that should be)?|(?:make|change|fix|correct|update|switch|set) (?:(?:the|that|my) last (?:one|1|entry)|that|it|this)(?: (?:to|into|as))?|(?:that|it) should (?:be|have been)|(?:that|it) (?:was|is) (?:actually|really)|(?:put|move|file) (?:that|it|this|the last (?:one|1)) (?:under|in|into|as|to)|correction:?|i meant|(?:the )?wrong (?:amount|number|price|category|date|day)[,:]?|(?:it|that) was (?=(?:yesterday|today|on |last |the day before))|(?:no|nope|nah|wait|oops|sorry|hmm)[, ]+(?:(?:oh|wait|hmm|no|nope)[, ]+)*(?:that|it|that one|the last one) (?:was|is|should be|should have been)(?= [$€£¥]?\d)|(?:no|nope|nah|oops|sorry|wait|hmm|oh)[, ]+(?=[$€£¥]?\d)|(?:ok|okay|uh|um|yeah|yes|so)[, ]+(?=[$€£¥]?\d[\d.,]*(?: ?(?:dollars?|bucks|quid|euros?|pounds?))?\s*$))\s*/u,
   },
+  account: {
+    lead: /(?:^|[\s,])(?:(?:paid|pay|paying|charged|charge|put(?: it)?)\s+)?(?:with|using|from|by|via|out of)\s+(?:(?:my|the|our)\s+)?$/i,
+    loose: /(?:^|[\s,])(?:(?:put(?: it)?|charged|charge)\s+)?(?:in|on)\s+(?:(?:my|the|our)\s+)?$/i,
+    toward: /(?:^|[\s,])(?:to|into|in to|toward|towards)\s+(?:(?:my|the|our)\s+)?$/i,
+    noun: /^\s+(?:account|card)(?![\p{L}\p{N}])/iu,
+    balance: /\bbalances?\b/,
+    holds: /\b(?:how much|what)(?:'s| is| do i have| have i got| did i have| money(?: is| do i have| have i got)?| cash(?: is| do i have)?| is there| is left| do i have left)\s+(?:in|on|inside)\b/,
+  },
   contextualStrings: ['dollars', 'bucks', 'groceries', 'rent', 'paycheck', 'goal', 'Netflix', 'Uber', 'how much have I spent'],
 };

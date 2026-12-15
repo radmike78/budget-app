@@ -35,6 +35,7 @@ OnlyBudget works out the amount, whether it's money in or out, the category and 
 - Say what you want done, too: "pause netflix", "set my groceries plan to 400", "same again", "split 60 between groceries and household", "mark the trip goal done"
 - Budget by calendar month or from payday to payday, with a "safe to spend until payday" number that keeps the bills back
 - Statement import: a PDF or CSV from your bank or card, read on your phone, every line shown before anything is saved
+- Optional accounts you name yourself (cash, checking, a card), each with its own balance: "lunch 12 with cash", "what's my balance?". Never linked to a bank
 - Reminders you set yourself. The app never notifies you on its own
 - Searchable history, by category, date and type
 - An app lock with Face ID, Touch ID or your passcode
@@ -48,7 +49,7 @@ OnlyBudget works out the amount, whether it's money in or out, the category and 
 **What you never get**
 - Bank linking. Not now, not later, not as an upgrade. OnlyBudget never asks for bank credentials.
 - Ads, trackers or analytics. There is no server. Your data lives on your phone and nothing is sent anywhere.
-- Accounts. You never sign up.
+- Sign-ups. There is no profile to create and no password to remember.
 - Lock-in. Export everything as CSV or a full backup any time. The source code is public, so the app cannot quietly change what it does with your data.
 - Subscriptions or trials that turn into subscriptions. The price you see is the price, and nothing you entered is ever put behind a paywall.
 - Guilt. No streaks, no badges, no "you failed".

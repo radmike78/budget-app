@@ -1,7 +1,7 @@
 /**
  * Builders for the export formats. Pure functions; file writing lives in files.ts.
  */
-import type { CarryDecision, Category, Debt, Goal, ImportRecord, KeywordMapping, RecurringRule, Reminder, Settings, Transaction } from '@/types';
+import type { Account, AccountMove, CarryDecision, Category, Debt, Goal, ImportRecord, KeywordMapping, RecurringRule, Reminder, Settings, Transaction } from '@/types';
 import type { LocaleDef } from '@/i18n/types';
 import { en } from '@/i18n/locales/en';
 import { localDay, longDate, monthLabel, monthKey } from './dates';
@@ -11,8 +11,9 @@ import { formatMoney } from './money';
  * v2 added reminders, debts, imports and the transactions' statement fingerprints.
  * v3 adds the budget period, the overall plan, category roll-over and its answers.
  * v4 adds the voice and attitude settings, v5 the spoken voice's gender, v6 the accent colour.
+ * v7 adds accounts, money moved between them, and the account of an entry or a repeating rule.
  */
-export const BACKUP_VERSION = 6;
+export const BACKUP_VERSION = 7;
 
 export interface BackupPayload {
   app: 'onlybudget';
@@ -28,6 +29,8 @@ export interface BackupPayload {
   debts: Debt[];
   imports: ImportRecord[];
   carryovers: CarryDecision[];
+  accounts: Account[];
+  accountMoves: AccountMove[];
 }
 
 /** A cell starting with one of these would be run as a formula by spreadsheets (CSV injection). */
@@ -41,9 +44,11 @@ export function csvCell(v: string | number | null | undefined): string {
   return s;
 }
 
-export function transactionsToCsv(transactions: Transaction[], categories: Category[], nameOf: (c: Category) => string = (c) => c.name): string {
+export function transactionsToCsv(transactions: Transaction[], categories: Category[], nameOf: (c: Category) => string = (c) => c.name, accounts: Account[] = []): string {
   const byId = new Map(categories.map((c) => [c.id, nameOf(c)]));
-  const header = ['date', 'type', 'amount', 'category', 'note', 'recurring', 'original_input', 'id'];
+  // The account column exists only for people who keep accounts, so the file others already rely on is unchanged.
+  const accountName = new Map(accounts.map((a) => [a.id, a.name]));
+  const header = ['date', 'type', 'amount', 'category', 'note', 'recurring', 'original_input', 'id', ...(accounts.length ? ['account'] : [])];
   const rows = [...transactions]
     .sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : a.occurredAt > b.occurredAt ? 1 : a.createdAt.localeCompare(b.createdAt)))
     .map((t) => [
@@ -55,6 +60,7 @@ export function transactionsToCsv(transactions: Transaction[], categories: Categ
       t.isRecurringInstance ? 'yes' : 'no',
       t.rawInput ?? '',
       t.id,
+      ...(accounts.length ? [t.accountId ? accountName.get(t.accountId) ?? '' : ''] : []),
     ].map(csvCell).join(','));
   return [header.join(','), ...rows].join('\n') + '\n';
 }
@@ -107,10 +113,10 @@ export function summaryText(transactions: Transaction[], categories: Category[],
 
 type BackupData = Omit<BackupPayload, 'app' | 'version' | 'exportedAt'>;
 
-export function buildBackup(data: Omit<BackupData, 'reminders' | 'debts' | 'imports' | 'carryovers'> & Partial<Pick<BackupData, 'reminders' | 'debts' | 'imports' | 'carryovers'>>, exportedAt: string): BackupPayload {
+export function buildBackup(data: Omit<BackupData, 'reminders' | 'debts' | 'imports' | 'carryovers' | 'accounts' | 'accountMoves'> & Partial<Pick<BackupData, 'reminders' | 'debts' | 'imports' | 'carryovers' | 'accounts' | 'accountMoves'>>, exportedAt: string): BackupPayload {
   // A scheduled notification id only means something on the phone that scheduled it.
   const reminders = (data.reminders ?? []).map((r) => ({ ...r, notificationId: null }));
-  return { app: 'onlybudget', version: BACKUP_VERSION, exportedAt, ...data, reminders, debts: data.debts ?? [], imports: data.imports ?? [], carryovers: data.carryovers ?? [] };
+  return { app: 'onlybudget', version: BACKUP_VERSION, exportedAt, ...data, reminders, debts: data.debts ?? [], imports: data.imports ?? [], carryovers: data.carryovers ?? [], accounts: data.accounts ?? [], accountMoves: data.accountMoves ?? [] };
 }
 
 export function isBackupPayload(x: unknown): x is BackupPayload {

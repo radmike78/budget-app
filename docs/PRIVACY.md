@@ -28,8 +28,10 @@ leave your device and exactly what they involve.
 
 Everything you enter is kept in a database inside the app's private storage on
 your device: entries and their amounts, dates, notes and categories; categories
-and their limits; goals; repeating entries; reminders; debts; records of
-statements you imported; and your settings.
+and their limits; goals; repeating entries; reminders; debts; the accounts
+you name yourself and what you say is in them; records of statements you
+imported; and your settings. An account here is only a name and a number you
+typed: the app never connects to a bank.
 
 On iOS and Android this storage is private to the app and is covered by the
 device's own encryption. On iOS the files are locked whenever the device is

@@ -11,7 +11,8 @@ import { newId } from '@/lib/ids';
 import { categoryName, hintText, useDateFormat, useLocale, useMoney, useT } from '@/i18n';
 import type { ParseResult } from '@/parser';
 import type { GoalKind, ReminderRepeat, TxType } from '@/types';
-import { CategoryPicker, DatePicker, Sheet, TimePicker } from './pickers';
+import { AccountPicker, CategoryPicker, DatePicker, Sheet, TimePicker } from './pickers';
+import { defaultAccount } from '@/lib/accounts';
 import { notify } from '@/lib/dialogs';
 import { reminderSentence } from '@/lib/plain';
 import { reminderDateTime } from '@/lib/reminders';
@@ -39,6 +40,7 @@ export function ConfirmationCard({ result, onDone, onCancel }: { result: ParseRe
   const currency = useAppStore((s) => s.settings?.currency ?? 'USD');
   const learnCategory = useAppStore((s) => s.learnCategory);
   const addReminder = useAppStore((s) => s.addReminder);
+  const accounts = useAppStore((s) => s.accounts);
 
   const [amountText, setAmountText] = useState('');
   const [type, setType] = useState<TxType>('expense');
@@ -54,6 +56,9 @@ export function ConfirmationCard({ result, onDone, onCancel }: { result: ParseRe
   const [targetDate, setTargetDate] = useState<string | null>(null);
   const [logTransfer, setLogTransfer] = useState(true);
   const [repeat, setRepeat] = useState(true);
+  // Only for someone who keeps accounts: the one said ("with cash"), else where new entries go; an edit keeps the entry's own.
+  const [accountId, setAccountId] = useState<string | null>(null);
+  const [showAccount, setShowAccount] = useState(false);
   const [showCat, setShowCat] = useState(false);
   const [showDate, setShowDate] = useState(false);
   const [showTargetDate, setShowTargetDate] = useState(false);
@@ -65,6 +70,7 @@ export function ConfirmationCard({ result, onDone, onCancel }: { result: ParseRe
     setAmountText(result.amount != null ? moneyInputText(result.amount, locale.format.decimal === ',') : '');
     setType(result.type);
     setCategoryId(result.categoryId);
+    setAccountId(result.editOf ? result.editOf.accountId ?? null : result.accountId ?? defaultAccount(accounts)?.id ?? null);
     setNote(result.note ?? '');
     setDate(result.occurredAt);
     setGoalName(result.goalName ?? '');
@@ -139,19 +145,19 @@ export function ConfirmationCard({ result, onDone, onCancel }: { result: ParseRe
         await saveGoal({ id: newId(), name: goalName.trim(), kind: goalKind, targetAmount: amount, currentAmount: 0, targetDate, createdAt: nowIso(), completed: false });
         onDone(t.toastGoalSet(money(amount, { compact: true }), goalName.trim(), targetDate ? longDate(targetDate, today(), fmt) : null));
       } else if (result.kind === 'contribution' && goal) {
-        await contributeToGoal(goal.id, amount, { logTransfer, occurredAt: date, rawInput: result.raw });
+        await contributeToGoal(goal.id, amount, { logTransfer, occurredAt: date, rawInput: result.raw, accountId });
         onDone(t.toastAdded(money(amount, { compact: true }), goal.name), await personaLineForContribution(amount, goal.id));
       } else if (result.editOf) {
         // A spoken correction ("make that 14") changes the saved entry; what was first said stays its source.
-        await updateTransaction({ ...result.editOf, amount, type, categoryId, note: note.trim() || null, occurredAt: date });
+        await updateTransaction({ ...result.editOf, amount, type, categoryId, note: note.trim() || null, occurredAt: date, accountId });
         onDone(t.toastUpdated(money(amount, { compact: true }), categoryName(category, t)));
       } else if (result.repeat && repeat) {
         // "netflix 15.99 every month" with the switch left on: a repeating entry, and the catch-up logs what is due now.
-        await saveRule({ id: newId(), amount, type, categoryId, frequency: result.repeat, nextOccurrence: date, note: note.trim() || null, active: true });
+        await saveRule({ id: newId(), amount, type, categoryId, frequency: result.repeat, nextOccurrence: date, note: note.trim() || null, active: true, accountId });
         if (categoryId && categoryId !== result.categoryId && result.raw) await learnCategory(result.raw, categoryId);
         onDone(t.toastRepeatingSet(money(amount, { compact: true }), t.frequency[result.repeat]));
       } else {
-        await addTransaction({ amount, type, categoryId, note: note.trim() || null, rawInput: result.raw, occurredAt: date });
+        await addTransaction({ amount, type, categoryId, note: note.trim() || null, rawInput: result.raw, occurredAt: date, accountId });
         if (categoryId && categoryId !== result.categoryId && result.raw) await learnCategory(result.raw, categoryId);
         onDone(t.toastLogged(money(amount, { compact: true }), type === 'income', categoryName(category, t)), await personaLineForTransaction({ amount, type, categoryId, note: note.trim() || null, occurredAt: date }, t));
       }
@@ -166,6 +172,9 @@ export function ConfirmationCard({ result, onDone, onCancel }: { result: ParseRe
   if (!result) return null;
   const title = result.editOf ? t.editEntry : result.kind === 'reminder' ? t.newReminder : result.kind === 'goal' ? t.newGoal : result.kind === 'plan' ? t.newPlan : result.kind === 'contribution' ? t.addTo(goal?.name ?? '') : type === 'income' ? t.moneyIn : t.moneyOut;
   const catLabel = category ? `${category.icon ?? ''} ${categoryName(category, t)}`.trim() : t.pickCategory;
+  const accountName = accounts.find((a) => a.id === accountId)?.name ?? t.accountNone;
+  const accountButton = accounts.length > 0 ? <Button tone="secondary" small title={accountName} accessibilityLabel={`${t.account}: ${accountName}`} onPress={() => setShowAccount(true)} /> : null;
+  const accountSheet = <AccountPicker visible={showAccount} onClose={() => setShowAccount(false)} onPick={setAccountId} selectedId={accountId} accounts={accounts} none={t.accountNone} />;
 
   return (
     <Sheet visible={!!result} onClose={onCancel} tall scroll>
@@ -241,10 +250,12 @@ export function ConfirmationCard({ result, onDone, onCancel }: { result: ParseRe
             <Text variant="body" style={{ flex: 1 }}>{goal.kind === 'debt' ? t.alsoLogPayment : t.alsoLogTransfer}</Text>
             <Switch value={logTransfer} onValueChange={setLogTransfer} trackColor={{ true: colors.accent }} accessibilityLabel={goal.kind === 'debt' ? t.alsoLogPayment : t.alsoLogTransfer} />
           </Row>
-          <Row style={{ marginBottom: spacing.lg }}>
+          <Row style={{ marginBottom: spacing.lg, flexWrap: 'wrap' }}>
             <Button tone="secondary" small title={friendlyDate(date, today(), fmt)} onPress={() => setShowDate(true)} />
+            {accountButton}
           </Row>
           <DatePicker visible={showDate} onClose={() => setShowDate(false)} value={date} onPick={setDate} />
+          {accountSheet}
         </>
       ) : (
         <>
@@ -255,6 +266,7 @@ export function ConfirmationCard({ result, onDone, onCancel }: { result: ParseRe
           <Row style={{ marginBottom: spacing.lg, flexWrap: 'wrap' }}>
             <Button tone="secondary" small title={catLabel} onPress={() => setShowCat(true)} />
             <Button tone="secondary" small title={friendlyDate(date, today(), fmt)} onPress={() => setShowDate(true)} />
+            {accountButton}
           </Row>
           <Field label={t.note} maxLength={500} value={note} onChangeText={setNote} placeholder={t.optional} />
           {result.repeat && !result.editOf ? (
@@ -265,6 +277,7 @@ export function ConfirmationCard({ result, onDone, onCancel }: { result: ParseRe
           ) : null}
           <CategoryPicker visible={showCat} onClose={() => setShowCat(false)} onPick={(c) => setCategoryId(c.id)} kind={type} selectedId={categoryId} categories={categories} />
           <DatePicker visible={showDate} onClose={() => setShowDate(false)} value={date} onPick={setDate} />
+          {accountSheet}
         </>
       )}
 

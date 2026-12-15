@@ -99,7 +99,7 @@ export interface ParsedQuestion {
    * against what is left; `biggest` names the single largest entry; `owe` adds up debts and debt goals; `plan` is a plan
    * said with its amount (answered with where plans are set, never logged); `owed` is money someone owes the person.
    */
-  ask: 'spent' | 'left' | 'compare' | 'top' | 'afford' | 'biggest' | 'owe' | 'plan' | 'owed' | 'due' | 'rules' | 'saved' | 'average' | 'count' | 'last';
+  ask: 'spent' | 'left' | 'compare' | 'top' | 'afford' | 'biggest' | 'owe' | 'plan' | 'owed' | 'due' | 'rules' | 'saved' | 'average' | 'count' | 'last' | 'balance';
   /** For `average`: per week when the sentence said so, else per day. */
   per?: 'day' | 'week';
   period: QuestionPeriod;
@@ -113,6 +113,8 @@ export interface ParsedQuestion {
   date?: string;
   /** For `afford`: the amount being weighed. */
   price?: number;
+  /** For `balance`: the account asked about; null or absent for every account added up. */
+  accountId?: string | null;
   /** What the user asked about, in their own casing ("Starbucks", "dining out"); null for a plain total. */
   target: string | null;
   /** Set when the target is a category name; the answer then sums that category. */

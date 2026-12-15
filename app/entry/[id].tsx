@@ -9,7 +9,7 @@ import { spacing, useTheme } from '@/theme';
 import { friendlyDate, today } from '@/lib/dates';
 import { moneyInputText, parseMoneyInput } from '@/lib/money';
 import { categoryName, useDateFormat, useLocale, useT } from '@/i18n';
-import { CategoryPicker, DatePicker } from '@/components/pickers';
+import { AccountPicker, CategoryPicker, DatePicker } from '@/components/pickers';
 import { Button, Field, Row, Screen, Segmented, Text } from '@/components/ui';
 
 export default function EditEntry() {
@@ -29,6 +29,9 @@ export default function EditEntry() {
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [date, setDate] = useState('');
+  const accounts = useAppStore((s) => s.accounts);
+  const [accountId, setAccountId] = useState<string | null>(null);
+  const [showAccount, setShowAccount] = useState(false);
   const [showCat, setShowCat] = useState(false);
   const [showDate, setShowDate] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +43,7 @@ export default function EditEntry() {
       const found = await getTransaction(db, id);
       // Opened from a stale link there may be nothing to go back to.
       if (!found) { if (router.canGoBack()) router.back(); else router.replace('/'); return; }
-      setTx(found); setAmount(moneyInputText(found.amount, locale.format.decimal === ',')); setType(found.type); setCategoryId(found.categoryId); setNote(found.note ?? ''); setDate(found.occurredAt);
+      setTx(found); setAmount(moneyInputText(found.amount, locale.format.decimal === ',')); setType(found.type); setCategoryId(found.categoryId); setNote(found.note ?? ''); setDate(found.occurredAt); setAccountId(found.accountId ?? null);
     })();
   }, [id, router]);
 
@@ -58,7 +61,7 @@ export default function EditEntry() {
     if (busy) return;
     setBusy(true);
     try {
-      await update({ ...tx, amount: a, type, categoryId, note: note.trim() || null, occurredAt: date });
+      await update({ ...tx, amount: a, type, categoryId, note: note.trim() || null, occurredAt: date, accountId });
       if (categoryId && categoryId !== tx.categoryId && tx.rawInput) await learn(tx.rawInput, categoryId);
       if (router.canGoBack()) router.back(); else router.replace('/history');
     } catch (e) {
@@ -93,6 +96,7 @@ export default function EditEntry() {
       <Row style={{ marginBottom: spacing.lg, flexWrap: 'wrap' }}>
         <Button tone="secondary" small title={category ? `${category.icon ?? ''} ${categoryName(category, t)}`.trim() : t.pickCategory} onPress={() => setShowCat(true)} />
         <Button tone="secondary" small title={friendlyDate(date, today(), fmt)} onPress={() => setShowDate(true)} />
+        {accounts.length > 0 ? <Button tone="secondary" small title={accounts.find((a) => a.id === accountId)?.name ?? t.accountNone} accessibilityLabel={`${t.account}: ${accounts.find((a) => a.id === accountId)?.name ?? t.accountNone}`} onPress={() => setShowAccount(true)} /> : null}
       </Row>
       <Field label={t.note} value={note} onChangeText={setNote} maxLength={500} placeholder={t.optional} />
       {error ? <Text variant="small" color={colors.danger} style={{ marginBottom: spacing.sm }}>{error}</Text> : null}
@@ -100,6 +104,7 @@ export default function EditEntry() {
       <View style={{ marginTop: spacing.md }}><Button tone="danger" title={t.removeEntry} onPress={removeEntry} disabled={busy} /></View>
       <CategoryPicker visible={showCat} onClose={() => setShowCat(false)} onPick={(c) => setCategoryId(c.id)} kind={type} selectedId={categoryId} categories={categories} />
       <DatePicker visible={showDate} onClose={() => setShowDate(false)} value={date} onPick={setDate} />
+      <AccountPicker visible={showAccount} onClose={() => setShowAccount(false)} onPick={setAccountId} selectedId={accountId} accounts={accounts} none={t.accountNone} />
     </Screen>
   );
 }

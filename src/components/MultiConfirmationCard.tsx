@@ -29,6 +29,8 @@ interface Draft {
   goalKind: GoalKind;
   targetDate: string | null;
   goalId: string | null;
+  /** The account said for the whole sentence ("... with cash"); without one each entry goes where new entries go. */
+  accountId?: string;
   reminderText: string;
   reminderTime: string;
   reminderRepeat: ReminderRepeat;
@@ -50,6 +52,7 @@ function toDraft(r: ParseResult, i: number, decimalComma: boolean): Draft {
     goalKind: r.goalKind ?? 'saving',
     targetDate: r.targetDate ?? null,
     goalId: r.goalId,
+    accountId: r.accountId,
     reminderText: r.reminderText ?? '',
     reminderTime: r.reminderTime ?? '09:00',
     reminderRepeat: r.reminderRepeat ?? 'none',
@@ -138,11 +141,11 @@ export function MultiConfirmationCard({ results, onDone, onCancel }: { results: 
         return;
       }
       if (d.kind === 'contribution' && d.goalId) {
-        await contributeToGoal(d.goalId, amount, { logTransfer: true, occurredAt: d.date, rawInput: d.raw });
+        await contributeToGoal(d.goalId, amount, { logTransfer: true, occurredAt: d.date, rawInput: d.raw, accountId: d.accountId });
         out += amount;
         return;
       }
-      await addTransaction({ amount, type: d.type, categoryId: d.categoryId, note: d.note.trim() || null, rawInput: d.raw, occurredAt: d.date });
+      await addTransaction({ amount, type: d.type, categoryId: d.categoryId, note: d.note.trim() || null, rawInput: d.raw, occurredAt: d.date, ...(d.accountId ? { accountId: d.accountId } : null) });
       if (d.categoryId && d.categoryId !== d.originalCategoryId && d.raw) await learnCategory(d.raw, d.categoryId);
       if (d.type === 'income') inc += amount; else out += amount;
       if (d.type === 'expense' && (!biggest || amount > biggest.amount)) biggest = { amount, type: d.type, categoryId: d.categoryId, note: d.note.trim() || null, occurredAt: d.date };

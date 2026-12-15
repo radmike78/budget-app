@@ -10,7 +10,8 @@ import { moneyInputText, parseMoneyInput } from '@/lib/money';
 import { categoryName, useDateFormat, useLanguageCode, useLocale, useT } from '@/i18n';
 import { detectCategory } from '@/parser';
 import { confirmDialog, notify } from '@/lib/dialogs';
-import { CategoryPicker, DatePicker } from '@/components/pickers';
+import { AccountPicker, CategoryPicker, DatePicker } from '@/components/pickers';
+import { defaultAccount } from '@/lib/accounts';
 import { TrialEnded, useAdding } from '@/components/TrialGate';
 import { Button, Chip, Field, Row, Screen, Segmented, Text } from '@/components/ui';
 
@@ -43,6 +44,10 @@ export default function RecurringEditor() {
   const [frequency, setFrequency] = useState<Frequency>(existing?.frequency ?? 'monthly');
   const [next, setNext] = useState(existing?.nextOccurrence ?? today());
   const [note, setNote] = useState(existing?.note ?? '');
+  const accounts = useAppStore((s) => s.accounts);
+  // A new repeating entry starts in the account new entries go to; an existing one keeps its own.
+  const [accountId, setAccountId] = useState<string | null>(existing ? existing.accountId ?? null : defaultAccount(useAppStore.getState().accounts)?.id ?? null);
+  const [showAccount, setShowAccount] = useState(false);
   const [showCat, setShowCat] = useState(false);
   const [showDate, setShowDate] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +84,7 @@ export default function RecurringEditor() {
   const onSave = async () => {
     const a = parseMoneyInput(amount, locale.format.decimal === ',');
     if (a == null || a <= 0) { setError(t.enterAmount); return; }
-    await persist({ id: existing?.id ?? newRuleId.current, amount: a, type, categoryId, frequency, nextOccurrence: next, note: note.trim() || null, active: existing?.active ?? true });
+    await persist({ id: existing?.id ?? newRuleId.current, amount: a, type, categoryId, frequency, nextOccurrence: next, note: note.trim() || null, active: existing?.active ?? true, accountId });
   };
 
   const onDelete = async () => {
@@ -103,6 +108,7 @@ export default function RecurringEditor() {
       <Row style={{ marginBottom: spacing.lg, flexWrap: 'wrap' }}>
         <Button tone="secondary" small title={category ? `${category.icon ?? ''} ${categoryName(category, t)}`.trim() : t.pickCategory} onPress={() => setShowCat(true)} />
         <Button tone="secondary" small title={friendlyDate(next, today(), fmt)} onPress={() => setShowDate(true)} />
+        {accounts.length > 0 ? <Button tone="secondary" small title={accounts.find((a) => a.id === accountId)?.name ?? t.accountNone} accessibilityLabel={`${t.account}: ${accounts.find((a) => a.id === accountId)?.name ?? t.accountNone}`} onPress={() => setShowAccount(true)} /> : null}
       </Row>
       <Text variant="small" style={{ marginBottom: spacing.lg }}>{t.firstDateHint}</Text>
       <Field label={t.note} value={note} onChangeText={setNote} maxLength={500} placeholder={t.recurringNotePlaceholder} />
@@ -117,6 +123,7 @@ export default function RecurringEditor() {
       ) : null}
       <CategoryPicker visible={showCat} onClose={() => setShowCat(false)} onPick={(c) => setCategoryId(c.id)} kind={type} selectedId={categoryId} categories={categories} />
       <DatePicker visible={showDate} onClose={() => setShowDate(false)} value={next} onPick={setNext} mode={isNew ? 'start' : undefined} />
+      <AccountPicker visible={showAccount} onClose={() => setShowAccount(false)} onPick={setAccountId} selectedId={accountId} accounts={accounts} none={t.accountNone} />
     </Screen>
   );
 }

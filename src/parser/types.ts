@@ -3,6 +3,7 @@ import type { TxType, Frequency } from '@/types';
 /** A date rule: regex over normalized text, resolver returns YYYY-MM-DD or null. */
 import type { ReminderPack } from './reminderRules';
 import type { QuestionPack } from './questionRules';
+import type { AccountPack } from './accountRules';
 
 export interface DateRule {
   re: RegExp;
@@ -112,6 +113,8 @@ export interface LanguagePack {
   question: QuestionPack;
   /** Fixing the last entry by voice: "actually it was 14", "make that dining", "delete that". */
   correction?: CorrectionPack;
+  /** Accounts said in a sentence ("with cash", "from checking") and the balance question. Read only when the person keeps accounts. */
+  account?: AccountPack;
 }
 
 export interface CorrectionPack {
