@@ -808,7 +808,10 @@ export function parseInput(input: string, ctx: ParseContext): ParseResult {
   }
 
   let leftover = text;
-  if (typeGuess.verb) leftover = leftover.replace(new RegExp(`${WB_START}${escapeRegex(typeGuess.verb)}${WB_END}`, 'iu'), ' ');
+  // Chinese and Japanese write no spaces, so a verb of two characters or more ("花了", "買った") is taken out where it
+  // stands; a single character ("花" in "花店") could be part of a word and stays. Korean verbs carry their endings.
+  const verbInside = (pack.code === 'zh' || pack.code === 'ja') && typeGuess.verb != null && typeGuess.verb.trim().length >= 2;
+  if (typeGuess.verb) leftover = leftover.replace(new RegExp(verbInside ? escapeRegex(typeGuess.verb) : `${WB_START}${escapeRegex(typeGuess.verb)}${WB_END}`, 'iu'), ' ');
   // "returned the shoes, got 60 back" says money in twice; a second phrasing of it does not belong in the note
   // (a single word is kept: "me cayó la nómina" names the pay).
   if (type === 'income' && typeGuess.verb && c.incomePhraseRe) for (let pass = 0; pass < 2; pass += 1) leftover = leftover.replace(c.incomePhraseRe, ' ');

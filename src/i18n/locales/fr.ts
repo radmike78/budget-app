@@ -247,8 +247,8 @@ export const fr: LocaleDef = {
     planTitle: 'Plan de remboursement',
     planExtra: 'Extra que vous pouvez consacrer aux dettes chaque mois',
     planOrder: 'Ordre',
-    strategyAvalanche: 'Taux le plus élevé d’abord',
-    strategySnowball: 'Plus petit solde d’abord',
+    strategyAvalanche: 'Taux le plus élevé',
+    strategySnowball: 'Plus petit solde',
     planRecommend: (strategy, reason) => strategy === 'avalanche'
       ? 'Suggestion : taux le plus élevé d’abord. C’est ce qui coûte le moins d’intérêts.'
       : reason === 'rates_unknown' ? 'Suggestion : plus petit solde d’abord. Ajoutez les taux et le plan pourra classer par coût.' : 'Suggestion : plus petit solde d’abord. Les taux sont proches, la première victoire rapide compte davantage.',

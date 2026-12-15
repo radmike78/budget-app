@@ -10,6 +10,8 @@ import { GOALS, parseOne, runCases, type Case } from './harness';
 const labels = ko.s.categoryNames as Record<string, string>;
 
 const expenses: Case[] = [
+  // The verb at the end is not part of what was bought.
+  ['점심 12000원 먹었어', { type: 'expense', amount: 12000, categoryId: 'dining', note: '점심' }],
   ['점심에 12000원 썼어', { kind: 'transaction', type: 'expense', amount: 12000, categoryId: 'dining' }],
   ['점심 12000원', { kind: 'transaction', type: 'expense', amount: 12000, categoryId: 'dining' }],
   ['점심 만 이천원', { type: 'expense', amount: 12000, categoryId: 'dining' }],
@@ -82,6 +84,8 @@ const expenses: Case[] = [
 ];
 
 const income: Case[] = [
+  ['월급 300만원 받았어', { type: 'income', amount: 3000000, categoryId: 'salary', note: null }],
+  ['용돈 5만원 받았어요', { type: 'income', amount: 50000, note: '용돈' }],
   ['월급 들어왔어 300만원', { kind: 'transaction', type: 'income', amount: 3000000, categoryId: 'salary' }],
   ['월급 300만원', { type: 'income', amount: 3000000, categoryId: 'salary' }],
   ['월급 받았어 3백만원', { type: 'income', amount: 3000000, categoryId: 'salary' }],

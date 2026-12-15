@@ -10,6 +10,10 @@ import { GOALS, parseOne, runCases, type Case } from './harness';
 const LABELS = itLocale.s.categoryNames as Record<string, string>;
 
 const CASES: Case[] = [
+  // "N e MM" is one amount with cents unless each number has its own thing.
+  ['ho speso 12 e 50 di benzina', { type: 'expense', amount: 12.5, categoryId: 'transport' }],
+  ['12 e 50 di benzina', { type: 'expense', amount: 12.5, categoryId: 'transport' }],
+  ['caffè 1 e 20', { type: 'expense', amount: 1.2, categoryId: 'dining' }],
   // ---- expenses ----
   ['ho speso 12 euro per il pranzo', { kind: 'transaction', type: 'expense', amount: 12, categoryId: 'dining' }],
   ['constructor 500', { kind: 'transaction', amount: 500 }],
@@ -249,6 +253,13 @@ const STAY_ENTRIES: Case[] = [
 
 describe('Italian phrasings', () => runCases('it', CASES, LABELS));
 describe('Italian entries stay entries', () => runCases('it', STAY_ENTRIES, LABELS));
+
+describe('Italian: two numbers around "e", each with its own thing', () => {
+  it('pranzo 12, parcheggio 4 e 30 per un maglione', () => {
+    const r = parseOne('pranzo 12, parcheggio 4 e 30 per un maglione', 'it', LABELS);
+    expect(r.map((x) => [x.amount, x.note])).toEqual([[12, 'Pranzo'], [4, 'Parcheggio'], [30, 'Maglione']]);
+  });
+});
 
 // An Italian speaker names the goal in Italian, so paying into it is tested with "Viaggio in Giappone".
 const IT_GOALS = [{ ...GOALS[0], name: 'Viaggio in Giappone' }] as Goal[];

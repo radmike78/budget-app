@@ -247,8 +247,8 @@ export const it: LocaleDef = {
     planTitle: 'Piano di rimborso',
     planExtra: 'Extra che puoi dedicare ai debiti ogni mese',
     planOrder: 'Ordine',
-    strategyAvalanche: 'Tasso più alto per primo',
-    strategySnowball: 'Saldo più piccolo per primo',
+    strategyAvalanche: 'Tasso più alto',
+    strategySnowball: 'Saldo più piccolo',
     planRecommend: (strategy, reason) => strategy === 'avalanche'
       ? 'Suggerimento: tasso più alto per primo. Costa meno interessi.'
       : reason === 'rates_unknown' ? 'Suggerimento: saldo più piccolo per primo. Aggiungi i tassi e il piano potrà ordinare per costo.' : 'Suggerimento: saldo più piccolo per primo. I tassi sono simili, quindi conta di più la prima vittoria rapida.',
