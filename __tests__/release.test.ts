@@ -130,7 +130,13 @@ describe('help topics on the web build', () => {
     expect(en[17][0]).toBe('Locking the app');
     expect(en[19][0]).toBe('The free month and the purchase');
     for (const l of Object.values(LOCALES)) expect(l.s.helpTopics).toHaveLength(en.length);
-    expect(read('app/settings/help.tsx')).toMatch(/WEB_HIDDEN_TOPICS = new Set\(\[16, 17, 19\]\)/);
+    expect(read('app/settings/help.tsx')).toMatch(/WEB_HIDDEN_TOPICS = new Set\(\[16, 17, 19, 20\]\)/);
+    // The home-screen topic names the app's links by a placeholder, never a literal scheme, in every language.
+    expect(en[20][0]).toBe('From the home screen');
+    for (const l of Object.values(LOCALES)) {
+      expect(l.s.helpTopics[20][1]).toContain('{scheme}://speak');
+      expect(l.s.helpTopics[20][1]).not.toMatch(/onlybudget:\/\//i);
+    }
     // The talking voices exist in English only, and so does their topic.
     expect(en[13][0]).toBe('A voice that talks back');
     expect(read('app/settings/help.tsx')).toMatch(/ENGLISH_ONLY_TOPICS = new Set\(\[13\]\)/);

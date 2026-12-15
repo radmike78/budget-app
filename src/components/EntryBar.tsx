@@ -1,5 +1,5 @@
 import { useAppStore } from '@/store/useAppStore';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { MAX_ENTRY_LENGTH } from '@/lib/validate';
 import * as Haptics from 'expo-haptics';
@@ -15,7 +15,17 @@ import { Text, useTypeScale } from './ui';
  */
 export type EntrySource = 'voice' | 'typed';
 
-export function EntryBar({ onSubmit, busy, autoFocus }: { onSubmit: (text: string, source: EntrySource) => void; busy?: boolean; autoFocus?: boolean }) {
+/** What a link, a quick action or the widget may ask of the bar. */
+export interface EntryBarHandle {
+  /** Starts listening, as if the mic had been tapped. */
+  listen: () => void;
+  /** Puts the cursor in the field. */
+  focus: () => void;
+  /** Puts words in the field without sending them. */
+  fill: (text: string) => void;
+}
+
+export const EntryBar = forwardRef<EntryBarHandle, { onSubmit: (text: string, source: EntrySource) => void; busy?: boolean; autoFocus?: boolean }>(function EntryBar({ onSubmit, busy, autoFocus }, ref) {
   const { colors } = useTheme();
   const scale = useTypeScale();
   const t = useT();
@@ -38,6 +48,16 @@ export function EntryBar({ onSubmit, busy, autoFocus }: { onSubmit: (text: strin
     setText('');
     onSubmit(value, 'typed');
   };
+
+  useImperativeHandle(ref, () => ({
+    listen: () => {
+      if (!voice.available || voice.listening || busy) { inputRef.current?.focus(); return; }
+      inputRef.current?.blur();
+      voice.start().catch(() => {});
+    },
+    focus: () => inputRef.current?.focus(),
+    fill: (words: string) => { setText(words); inputRef.current?.focus(); },
+  }), [voice, busy]);
 
   const toggleMic = async () => {
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -95,7 +115,7 @@ export function EntryBar({ onSubmit, busy, autoFocus }: { onSubmit: (text: strin
       )}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.lg, borderWidth: 1.5, paddingLeft: spacing.lg, paddingRight: 6, paddingVertical: 6, minHeight: 64, gap: 6 },

@@ -648,6 +648,7 @@ export const es: LocaleDef = {
       ['Bloquear la app', 'Ajustes → Bloquear la app pide Face ID, la huella o el código cada vez que se abre OnlyBudget. El teléfono necesita tener un bloqueo propio configurado.'],
       ['Borrarlo todo', 'Ajustes → Borrarlo todo quita del teléfono todos los movimientos, metas, recordatorios y deudas, y la app vuelve a empezar. No se puede deshacer, así que exporta antes una copia de seguridad si quieres conservarla.'],
       ['El mes gratis y la compra', 'Toda la app es gratis durante 30 días desde el día en que la abriste. Después, lo que anotaste sigue pudiéndose leer, consultar y exportar; añadir cosas nuevas requiere una compra única en Ajustes → Tu compra. Sin suscripción. En un teléfono nuevo, toca Restaurar compra ahí.'],
+      ['Desde la pantalla de inicio', 'En Android, mantén pulsado el icono de la app para Hablar y Escribir, o añade el widget Apunte rápido a tu pantalla de inicio: cada uno abre OnlyBudget listo para un movimiento. En iPhone, la app Atajos puede hacer lo mismo: añade una acción que abra la URL {scheme}://speak (o {scheme}://add), ponle un nombre al atajo y díselo a Siri. Si el bloqueo de la app está activado, sigue preguntando primero.'],
     ] as [string, string][],
     commitments: [
       ['Sin vincular bancos. Nunca.', 'OnlyBudget nunca pide credenciales bancarias y nunca lo hará, ni como función ni como extra de pago. Tú cuentas lo que pasó.'],

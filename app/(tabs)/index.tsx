@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, View } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAppStore } from '@/store/useAppStore';
 import { spacing } from '@/theme';
 import { friendlyDate, monthKey, monthName, today } from '@/lib/dates';
@@ -11,7 +11,8 @@ import { compareWeeks } from '@/lib/recap';
 import { PeriodCard } from '@/components/PeriodCard';
 import { categoryName, useDateFormat, useLanguageCode, useLocale, useMoney, useT } from '@/i18n';
 import { speak } from '@/lib/speak';
-import { EntryBar } from '@/components/EntryBar';
+import { EntryBar, type EntryBarHandle } from '@/components/EntryBar';
+import { entryLinkFrom } from '@/lib/entryLinks';
 import { BackupNotice, TrialEnded, TrialNotice, useAdding } from '@/components/TrialGate';
 import { ConfirmationCard } from '@/components/ConfirmationCard';
 import { MultiConfirmationCard } from '@/components/MultiConfirmationCard';
@@ -38,7 +39,29 @@ export default function HomeScreen() {
   const review = useAppStore((s) => s.review);
   const frequent = useAppStore((s) => s.frequent);
   const fmt = useDateFormat();
-  const { pending, pendingMany, answer, busy, blocked, submit, prefill, dismiss, dismissAnswer, lastSource } = useEntryFlow();
+  const { pending, pendingMany, answer, busy, blocked, submit, submitFromLink, prefill, dismiss, dismissAnswer, lastSource } = useEntryFlow();
+  // A link from the app icon, the widget or a Shortcut: start listening, take the cursor, or take the words.
+  const params = useLocalSearchParams();
+  const bar = useRef<EntryBarHandle>(null);
+  const appLocked = useAppStore((s) => s.appLocked);
+  const linkAt = Array.isArray(params.at) ? params.at[0] : params.at;
+  const handledLink = useRef<string | null>(null);
+  useEffect(() => {
+    const link = entryLinkFrom(params);
+    // Under the app lock nothing happens yet: the link is acted on once the person is in.
+    if (!link || appLocked || !linkAt || handledLink.current === linkAt) return;
+    handledLink.current = linkAt;
+    // A moment for the screen to settle (the keyboard and the mic both need it to be in front). Not cancelled on
+    // re-render: each link is acted on exactly once, which `handledLink` already ensures.
+    setTimeout(() => {
+      if (link.action === 'speak') bar.current?.listen();
+      else if (!link.text) bar.current?.focus();
+      else submitFromLink(link.text).then((ran) => { if (!ran) bar.current?.fill(link.text); }).catch(() => {});
+      // The parameters are spent: coming back to Today later must not replay them.
+      router.setParams({ link: undefined, text: undefined, at: undefined });
+    }, 350);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkAt, appLocked]);
   const language = useLanguageCode();
   const [toast, setToast] = useState<string | null>(null);
   const [toastLine, setToastLine] = useState<string | null>(null);
@@ -79,7 +102,7 @@ export default function HomeScreen() {
   return (
     <Screen keyboard>
       {/* The bar stays after the free month: questions, fixes and voice commands are never gated. A new entry shows the purchase card. */}
-      <EntryBar onSubmit={submit} busy={busy} />
+      <EntryBar ref={bar} onSubmit={submit} busy={busy} />
       {!adding && (blocked || (!pending && !pendingMany && !answer)) ? <TrialEnded /> : null}
       {/* What gets logged most often, one tap away; the card still asks before saving. */}
       {adding && frequent.length > 0 && !pending && !pendingMany ? (
