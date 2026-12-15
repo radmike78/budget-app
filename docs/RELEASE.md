@@ -96,6 +96,10 @@ The web walkthrough cannot reach any of these.
   into any saved entry. Try one from a UK or EU bank (day-first dates) if you
   can, then take an import back from the same screen.
 - Export an encrypted backup, delete the app, reinstall, restore from the file.
+- Android: turn on Settings → Backup & export → Automatic backup, add an entry, leave the app, then run
+  `adb shell bmgr backupnow app.onlybudget`, uninstall, install again and check the first page offers the
+  copy (`adb shell bmgr restore app.onlybudget` forces it on a build not installed from Play). With the
+  setting off, the same steps must offer nothing.
 - Erase everything from Settings, then confirm the app is genuinely empty.
 - Rotate to landscape, raise the system font size to its largest, turn on
   reduced motion, and run VoiceOver or TalkBack over the Today screen.

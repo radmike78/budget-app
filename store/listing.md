@@ -37,7 +37,8 @@ OnlyBudget works out the amount, whether it's money in or out, the category and 
 - Searchable history, by category, date and type
 - An app lock with Face ID, Touch ID or your passcode
 - Export to CSV, a readable summary, or a full backup. Passphrase-encrypted backups you can keep in your own cloud drive
-- Your data stays on your phone and is never copied anywhere by itself, so make a backup before you change phones; a backup can be added to another phone or replace what is there
+- Your data stays on your phone. Automatic backup, if you turn it on, rides in your phone's own backup (your Google account on Android; your iPhone's backup already carries it) and comes back on a new phone
+- A backup file can also be added to another phone or replace what is there
 - Before an update changes how your data are stored, a copy is kept on the phone, and Settings can take you back to it
 - Light and dark themes
 - Works in English, Spanish, French, Italian, German, Chinese, Japanese and Korean, including the voice entry
@@ -78,6 +79,7 @@ Full policy: `docs/PRIVACY.md`, rendered to `docs/privacy.html`. Host it and put
 - Is all of the user data collected by the app encrypted in transit? Not asked when nothing is collected.
 - Deletion request mechanism: not asked; the developer holds no data. Settings → Erase everything clears the phone, and so does uninstalling.
 - Security practices: data is stored on the device only; the user can request deletion by erasing it themselves.
+- Automatic backup (off until the user turns it on) puts one file where Android's own backup can carry it to the user's Google account, encrypted with their screen lock. That is the user's device backup, made by Android, to an account the developer cannot reach; the app transmits nothing. The answer stays **No**. (Play's guidance does not name Auto Backup; this reading follows its definition of collection as data the app or its SDKs transmit off the device.)
 - If Smart parsing ships in a later version: *Yes, collects* (Play counts data sent off the device through an optional feature), types *Other user-generated content* and *Financial info → Purchase history*, purpose App functionality, optional, encrypted in transit, not shared, not ephemeral.
 
 ### Permissions

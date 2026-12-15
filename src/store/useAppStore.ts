@@ -19,6 +19,9 @@ import { sweepImportCache } from '@/lib/pdfBytes';
 import { setApiKey } from '@/lib/secrets';
 import { cancelAllReminderNotifications, cancelDailyReminder, cancelReminderNotification, isDailyReminderScheduled, needsRearm, nextOccurrence, notificationPermissionState, scheduleDailyReminder, scheduleReminderNotification, scheduledReminderIds, type PermissionState } from '@/lib/reminders';
 import { sweepExportCache } from '@/lib/files';
+import { buildBackup } from '@/lib/export';
+import { offersPhoneRestore, readPhoneBackup, shouldWritePhoneBackup, wrapPhoneBackup } from '@/lib/phoneBackup';
+import { deletePhoneBackupFile, phoneBackupSupported, readPhoneBackupFile, writePhoneBackupFile } from '@/lib/phoneBackupFile';
 import { earlierDay, firstDayNeedsReset, licenseFrom, type License, trialRestartsForBuild } from '@/lib/trial';
 import { onUnlocked, readStore, recordTrialStart, restore as restoreFromStore } from '@/lib/purchases';
 import { Platform } from 'react-native';
@@ -136,7 +139,31 @@ interface AppState {
   /** Puts that copy back and runs the update on it again; everything entered since is gone. */
   restoreSnapshot: () => Promise<void>;
   deleteSnapshot: () => Promise<void>;
+  /** The automatic backup (Android: a copy kept where the phone's own backup carries it). */
+  phoneBackup: PhoneBackupState;
+  refreshPhoneBackup: () => Promise<void>;
+  setPhoneBackup: (on: boolean) => Promise<void>;
+  /** Rewrites the copy when it is due; `leaving` is the app going to the background. */
+  syncPhoneBackup: (leaving?: boolean) => Promise<void>;
+  /** Brings back the copy that came with the phone's backup; answers how many entries it held. */
+  restorePhoneBackup: () => Promise<number>;
+  dismissPhoneBackupOffer: () => Promise<void>;
 }
+
+export interface PhoneBackupState {
+  /** Whether this phone has such a backup at all (Android). */
+  supported: boolean;
+  enabled: boolean;
+  writtenAt: string | null;
+  /** A copy that is on the phone while the setting is off: it came back with the phone's backup. */
+  found: { writtenAt: string; entries: number; goals: number } | null;
+  /** That copy is offered on the first page: nothing is on the phone yet and the person has not declined. */
+  offer: boolean;
+}
+
+/** `total_changes()` when the copy was last written; null before the first write of this launch. */
+let changesAtPhoneCopy: number | null = null;
+let phoneCopyRun: Promise<void> | null = null;
 
 /** Creditor names are compared without case or punctuation, in any script. */
 const NON_ALNUM_RE = /[^\p{L}\p{N}]+/gu;
@@ -260,6 +287,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   trialNoticeDismissed: false,
   backupNudgeDismissedOn: null,
   snapshot: null,
+  phoneBackup: { supported: phoneBackupSupported, enabled: false, writtenAt: null, found: null, offer: false },
 
   // A start that hung (the database never opened) is forgotten so Try again starts from the beginning.
   resetInit: () => {
@@ -276,9 +304,12 @@ export const useAppStore = create<AppState>((set, get) => ({
         if (!settings.onboardingDone) await setApiKey(null).catch(() => {});
         set({ period: periodContaining(settings.budgetPeriod, rules, today()) });
         await get().refresh();
+        // Before the licence is read: a copy that came back with the phone carries the free month's first day.
+        await get().refreshPhoneBackup().catch(() => {});
         await get().refreshLicense();
         set({ ready: true });
         get().refreshSnapshot().catch(() => {});
+        get().syncPhoneBackup().catch(() => {});
         // The store is asked after the screens are up, once per launch, and never holds anything up.
         onUnlocked(() => { get().recordUnlock().catch(() => {}); });
         get().reconcileWithStore().catch(() => {});
@@ -786,6 +817,94 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ snapshot: null });
   },
 
+  refreshPhoneBackup: async () => {
+    if (!phoneBackupSupported) return;
+    const db = await getDb();
+    const [on, writtenAt, dismissed] = await Promise.all([repo.getAppState(db, 'backup.phone'), repo.getAppState(db, 'backup.phoneWrittenAt'), repo.getAppState(db, 'backup.phoneOfferDismissed')]);
+    const enabled = on === '1';
+    let found: PhoneBackupState['found'] = null;
+    if (!enabled) {
+      // With the setting off, a file here was not written by this install: Android put it back.
+      const text = await readPhoneBackupFile();
+      const read = text ? readPhoneBackup(text, nowIso()) : null;
+      if (read) {
+        found = { writtenAt: read.writtenAt, entries: read.data.transactions.length, goals: read.data.goals.length };
+        // Reinstalling does not start another free month.
+        const first = await repo.getAppState(db, 'trial.firstSeen');
+        const earlier = earlierDay(first, read.trialFirstSeen);
+        if (earlier && earlier !== first) await repo.setAppState(db, 'trial.firstSeen', earlier);
+      }
+    }
+    const offer = offersPhoneRestore({ found: !!found, enabled, entries: get().recent.length, goals: get().goals.length, dismissed: !!dismissed });
+    set({ phoneBackup: { supported: true, enabled, writtenAt: enabled ? writtenAt : null, found, offer } });
+  },
+
+  setPhoneBackup: async (on) => {
+    if (!phoneBackupSupported) return;
+    const db = await getDb();
+    await repo.setAppState(db, 'backup.phone', on ? '1' : '');
+    if (!on) {
+      // Off means nothing of the app's is left for the phone's backup to carry.
+      await deletePhoneBackupFile();
+      await repo.setAppState(db, 'backup.phoneWrittenAt', '');
+      changesAtPhoneCopy = null;
+      set({ phoneBackup: { supported: true, enabled: false, writtenAt: null, found: null, offer: false } });
+      return;
+    }
+    set({ phoneBackup: { supported: true, enabled: true, writtenAt: null, found: null, offer: false } });
+    await get().syncPhoneBackup();
+  },
+
+  syncPhoneBackup: async (leaving = false) => {
+    if (!phoneBackupSupported || !get().phoneBackup.enabled || !get().ready) return;
+    // One write at a time: leaving the app while a copy is being written waits for that one.
+    if (phoneCopyRun) return phoneCopyRun;
+    phoneCopyRun = (async () => {
+      const db = await getDb();
+      const count = async () => (await db.getFirstAsync<{ n: number }>('SELECT total_changes() AS n'))?.n ?? 0;
+      // The first check of a launch cannot know what an earlier launch left unwritten, so it counts as changed.
+      const changed = changesAtPhoneCopy == null || (await count()) !== changesAtPhoneCopy;
+      const now = nowIso();
+      if (!shouldWritePhoneBackup({ enabled: true, lastWrittenAt: get().phoneBackup.writtenAt, changed, leaving, now })) return;
+      const s = get();
+      if (!s.settings) return;
+      const transactions = await repo.allTransactions(db);
+      const payload = buildBackup({ settings: s.settings, categories: s.categories, transactions, recurringRules: s.rules, goals: s.goals, keywords: s.keywords, reminders: s.reminders, debts: s.debts, imports: s.imports, carryovers: s.carryovers }, now);
+      const first = await repo.getAppState(db, 'trial.firstSeen');
+      await writePhoneBackupFile(JSON.stringify(wrapPhoneBackup(payload, now, first)));
+      await repo.setAppState(db, 'backup.phoneWrittenAt', now);
+      changesAtPhoneCopy = await count();
+      // The setting may have been turned off while the copy was being written.
+      if (get().phoneBackup.enabled) set({ phoneBackup: { ...get().phoneBackup, writtenAt: now } });
+      else await deletePhoneBackupFile();
+    })().finally(() => { phoneCopyRun = null; });
+    return phoneCopyRun;
+  },
+
+  restorePhoneBackup: async () => {
+    if (!phoneBackupSupported) throw new Error('PHONE_BACKUP_UNAVAILABLE');
+    const text = await readPhoneBackupFile();
+    const read = text ? readPhoneBackup(text, nowIso()) : null;
+    if (!read) throw new Error('PHONE_BACKUP_UNREADABLE');
+    const current = get().settings;
+    // The switches a file may not set keep whatever this phone has, as with a backup file picked by hand.
+    await get().restoreAll({ ...read.data, settings: { ...read.data.settings, onboardingDone: true, lastBackupAt: read.writtenAt, smartParseEnabled: current?.smartParseEnabled ?? false, appLockEnabled: current?.appLockEnabled ?? false, reminderEnabled: current?.reminderEnabled ?? false } });
+    // The copy came from this setting on the phone before: it stays on, and the copy is kept current from here.
+    const db = await getDb();
+    await repo.setAppState(db, 'backup.phone', '1');
+    await repo.setAppState(db, 'backup.phoneWrittenAt', read.writtenAt);
+    changesAtPhoneCopy = null;
+    set({ phoneBackup: { supported: true, enabled: true, writtenAt: read.writtenAt, found: null, offer: false } });
+    await get().refreshLicense().catch(() => {});
+    return read.data.transactions.length;
+  },
+
+  dismissPhoneBackupOffer: async () => {
+    const db = await getDb();
+    await repo.setAppState(db, 'backup.phoneOfferDismissed', '1');
+    set({ phoneBackup: { ...get().phoneBackup, offer: false } });
+  },
+
   resetAll: async () => {
     const db = await getDb();
     // Reminders already on the phone's schedule would outlive the data they came from,
@@ -798,11 +917,14 @@ export const useAppStore = create<AppState>((set, get) => ({
     await setApiKey(null).catch(() => {});
     // An export written before the erase is a full copy of what was just erased.
     await sweepExportCache().catch(() => {});
+    // So is the automatic copy: it goes, and the setting is off again (its key went with the tables).
+    await deletePhoneBackupFile();
+    changesAtPhoneCopy = null;
     // The voices' memory of recent lines is kept in the module as well as the table just wiped.
     const { forgetRecentLines } = await import('@/components/persona');
     forgetRecentLines();
     // Nothing erased may come back through the undo bar or be changed by "make that 14".
-    set({ lastDeleted: null, lastSavedId: null, snapshot: null });
+    set({ lastDeleted: null, lastSavedId: null, snapshot: null, phoneBackup: { supported: phoneBackupSupported, enabled: false, writtenAt: null, found: null, offer: false } });
     await get().refresh();
     await get().refreshLicense();
   },

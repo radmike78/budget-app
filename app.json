@@ -57,7 +57,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "allowBackup": false,
+      "allowBackup": true,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -171,7 +171,7 @@
           }
         }
       ],
-      "./plugins/withNoDataTransfer",
+      "./plugins/withBackupRules",
       [
         "expo-iap",
         {
