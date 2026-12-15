@@ -19,6 +19,7 @@ import { getLocale } from '@/i18n';
 import { CURRENCIES } from '@/lib/money';
 import { answerAfford, answerQuestion, answerRemaining, answerTop, compareRanges, periodRange, answerBiggest, findGoalByWords, totalOwed, selectRules, dueWithin, rulesSummary, savedTotal, averageOf, countOf } from '@/lib/questions';
 import { compareWeeks } from '@/lib/recap';
+import { totalBalance } from '@/lib/accounts';
 import { speak } from '@/lib/speak';
 import { greeting } from '@/lib/personas';
 import type { EntrySource } from './EntryBar';
@@ -71,7 +72,7 @@ export function useEntryFlow() {
   const answerFor = useCallback(async (result: ParseResult, source: EntrySource, language: string) => {
     const q = result.question;
     if (!q) return;
-    const { categories, settings, rules, goals, debts } = useAppStore.getState();
+    const { categories, settings, rules, goals, debts, accounts, accountBalances } = useAppStore.getState();
     const todayStr = today();
     // The budget period: payday to payday in pay mode, else the month. With no period said, a question means this one.
     const current = periodContaining(settings?.budgetPeriod ?? 'month', rules, todayStr);
@@ -148,6 +149,14 @@ export function useEntryFlow() {
         text = t.answerLast(last.note || (cat ? categoryName(cat, t) : t.otherSpending), money(last.amount), friendlyDate(last.occurredAt, todayStr, fmt), last.type === 'income');
         history = { from: last.occurredAt, to: last.occurredAt, type: last.type };
       }
+    } else if (q.ask === 'balance') {
+      // "what's my balance", "how much is in checking": one account, or every account added up.
+      const one = q.accountId ? accounts.find((a) => a.id === q.accountId) : null;
+      route = { label: t.openAccounts, href: '/accounts' };
+      if (!accounts.length) text = t.answerBalanceNone;
+      else if (one) text = t.answerBalance(one.name, money(accountBalances[one.id] ?? one.startingBalance));
+      else if (accounts.length === 1) text = t.answerBalance(accounts[0].name, money(accountBalances[accounts[0].id] ?? accounts[0].startingBalance));
+      else text = `${t.answerBalanceAll(money(totalBalance(accounts, accountBalances)), accounts.length)} ${accounts.slice(0, 6).map((a) => t.answerBalance(a.name, money(accountBalances[a.id] ?? a.startingBalance))).join(' ')}`;
     } else if (q.ask === 'owed') {
       text = t.answerOwed(q.target, q.price != null ? money(q.price) : null);
     } else if (q.ask === 'owe') {
@@ -379,7 +388,7 @@ export function useEntryFlow() {
     const language = resolveLanguage(settings?.language);
     const catLabel = (id: string | null) => (id ? categoryName(categories.find((c) => c.id === id) ?? ({ id, name: id } as never), t) : '');
     const ruleNames = rules.map((r) => (r.note || catLabel(r.categoryId)).toLowerCase().trim()).filter(Boolean);
-    const ctx = { categories, goals, keywordMap, today: today(), nowTime, language, categoryLabels: t.categoryNames, currency: settings?.currency, ruleNames };
+    const ctx = { categories, goals, keywordMap, today: today(), nowTime, language, categoryLabels: t.categoryNames, currency: settings?.currency, ruleNames, accounts: useAppStore.getState().accounts.map((a) => ({ id: a.id, name: a.name })) };
     return { entries: parseEntries(stripCardNumbers(text), ctx), ctx, categories, goals, settings, language, catLabel };
   }, [t]);
 

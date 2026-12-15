@@ -32,6 +32,35 @@ export interface Transaction {
   importId?: string | null;
   /** The goal a transfer was added to ("add 50 to the trip"), so changing or removing it moves the goal too. */
   goalId?: string | null;
+  /** The account the money left or reached, when the person keeps accounts. Null or missing: none. */
+  accountId?: string | null;
+}
+
+/**
+ * A place money sits: cash, a bank account, a card. Optional: the budget works the same with none.
+ * Its balance is what was in it when it was added, moved by every entry in it since and by money moved
+ * between accounts. A card's balance may be below zero.
+ */
+export interface Account {
+  id: string;
+  name: string;
+  startingBalance: number;
+  /** New entries go here unless the person says otherwise. Exactly one account is the default. */
+  isDefault: boolean;
+  sortOrder: number;
+  createdAt: string;
+}
+
+/** Money moved from one account to another. Neither income nor spending: it never touches the budget. */
+export interface AccountMove {
+  id: string;
+  fromAccountId: string;
+  toAccountId: string;
+  amount: number;
+  /** YYYY-MM-DD */
+  occurredAt: string;
+  note: string | null;
+  createdAt: string;
 }
 
 export type DebtType = 'credit_card' | 'personal_loan' | 'student_loan' | 'auto_loan' | 'mortgage' | 'line_of_credit' | 'other';
@@ -93,6 +122,8 @@ export interface RecurringRule {
   anchorDay?: number | null;
   note: string | null;
   active: boolean;
+  /** The account its entries are logged in, when the person keeps accounts. */
+  accountId?: string | null;
 }
 
 export type GoalKind = 'saving' | 'debt';

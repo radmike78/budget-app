@@ -1,5 +1,7 @@
 /** Unit tests cover the pure modules (parser, plain-language, recurring, export, crypto). */
 module.exports = {
+  // An agent's working copy under .claude/ holds the same test files; they must not run twice.
+  testPathIgnorePatterns: ['/node_modules/', '/\\.claude/'],
   preset: 'jest-expo',
   testMatch: ['**/__tests__/**/*.test.ts'],
   moduleNameMapper: {

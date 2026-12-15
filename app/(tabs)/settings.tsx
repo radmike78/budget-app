@@ -144,6 +144,7 @@ export default function SettingsScreen() {
       </Card>
       <ListItem title={t.repeatingEntries} subtitle={t.repeatingEntriesSub} onPress={() => router.push('/recurring')} />
       <ListItem title={t.reminders} subtitle={t.remindersSub} onPress={() => router.push('/settings/reminders')} />
+      <ListItem title={t.accounts} subtitle={t.accountsSub} onPress={() => router.push('/accounts')} />
 
       <SectionTitle>{t.preferences}</SectionTitle>
       <ListItem title={t.language} subtitle={languageLabel} onPress={() => setShowLanguage(true)} />

@@ -267,5 +267,12 @@ export const es: LanguagePack = {
     // The start of a change to the last entry; only a new amount, category or date may follow.
     lead: /^(?:(?:ay|uy|ups|oh|perdón|perdon|perdona|lo siento|espera|bueno|vale|ok|oye|eh|mmm|hmm|no|me equivoqué|me equivoque|error|mejor|a ver|digo)[, ]+)*(?:digo[, ]+|no[, ]+(?:eran|era|fueron|fue|es|son) [$€]?\d[\d.,]*,? (?:eran|era|fueron|fue|es|son|sino)(?![\p{L}])|en realidad[, ]+(?:(?:eso |esto )?(?:fue|fueron|era|eran|es|son|costó|costo|salió|salio|ha sido|han sido)(?: de)?(?![\p{L}]))?|(?:cámbi|cambi|corríg|corrig|pón|pon|pás|pas|muév|muev|mét|met|déj|dej|apúnt|apunt)(?:a|e|o)?(?:lo|la)(?![\p{L}])(?: (?:a|al|en|como|por|para|de|bajo))?|(?:cambia|corrige|pon|pasa|mueve|mete|apunta) (?:eso|esto|el último|el ultimo|la última|la ultima|lo último|lo ultimo)(?: (?:a|al|en|como|por|para|de|bajo))?|que (?:sean?|fueron|fuera|fueran|quede en)(?![\p{L}])|(?:quise|quería|queria|quiero) decir(?![\p{L}])|mejor dicho|o sea(?![\p{L}])|corrección:?|correccion:?|(?:eso|esto|el último|el ultimo|la última|la ultima|lo último|lo ultimo) (?:debería ser|deberia ser|deberían ser|deberian ser|tendría que ser|tendria que ser|era en realidad|fue en realidad|eran en realidad|fueron en realidad|va en|iba en|va a|va como|es de|era de)(?![\p{L}])|(?:(?:eso|esto) )?(?:fue|era)(?= (?:ayer|anoche|anteayer|antier|antes de ayer|hoy|el |la semana|el mes|hace |esta ))|(?:no|perdón|perdon|perdona|ups|uy|error|me equivoqué|me equivoque|espera|esperá|espere|un momento|momento|un segundo|eh|mmm|hmm|este|esto|o sea|digo)[, ]+(?:(?:eran|fueron|era|fue|son|es) )?(?=[$€]?\d))\s*/u,
   },
+  account: {
+    lead: /(?:^|[\s,])(?:(?:pagu[eé]|pagado|pago|pagando)\s+)?(?:con|desde|usando|por)\s+(?:(?:mi|la|el|nuestra|nuestro)\s+)?(?:(?:cuenta|tarjeta)\s+(?:de\s+)?)?$/i,
+    loose: /(?:^|[\s,])(?:en|del?)\s+(?:(?:mi|la|el|nuestra|nuestro)\s+)?(?:(?:cuenta|tarjeta)\s+(?:de\s+)?)?$/i,
+    toward: /(?:^|[\s,])(?:a|al|hacia|para)\s+(?:(?:mi|la|el|nuestra|nuestro)\s+)?(?:(?:cuenta|tarjeta)\s+(?:de\s+)?)?$/i,
+    balance: /\bsaldos?\b/,
+    holds: /\b(?:cu[aá]nto|qu[eé])\s+(?:dinero\s+)?(?:hay|tengo|queda|me queda|tengo disponible)\s+(?:de dinero\s+)?(?:en|dentro de)\b/,
+  },
   contextualStrings: ['euros', 'dólares', 'pesos', 'supermercado', 'alquiler', 'nómina', 'meta', 'Netflix', 'Uber'],
 };

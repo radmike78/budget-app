@@ -5,11 +5,12 @@
  * input at it. Covers OWASP MASVS-CODE-4 (input validation) and the storage
  * side of MASVS-STORAGE (nothing untrusted reaches SQLite unchecked).
  */
-import type { CarryDecision, Category, Debt, DebtType, Frequency, Goal, ImportRecord, KeywordMapping, RecurringRule, Reminder, ReminderRepeat, Rollover, Settings, Tier, Transaction, TxType } from '@/types';
+import type { Account, AccountMove, CarryDecision, Category, Debt, DebtType, Frequency, Goal, ImportRecord, KeywordMapping, RecurringRule, Reminder, ReminderRepeat, Rollover, Settings, Tier, Transaction, TxType } from '@/types';
 import { TIERS } from './tiers';
 import { addDays, isValidDateString } from './dates';
 import { advance } from './recurring';
 import { DEFAULT_CATEGORIES } from './defaultCategories';
+import { MAX_ACCOUNTS, MAX_ACCOUNT_MOVES, MAX_ACCOUNT_NAME } from './accounts';
 
 /** A spoken entry is a sentence or two; anything longer is not an entry. */
 export const MAX_ENTRY_LENGTH = 400;
@@ -140,6 +141,9 @@ export interface ValidBackupData {
   debts: Debt[];
   imports: ImportRecord[];
   carryovers: CarryDecision[];
+  /** Empty in files from before accounts existed. */
+  accounts: Account[];
+  accountMoves: AccountMove[];
 }
 
 const fail = (reason: string): never => { throw new BackupValidationError(reason); };
@@ -219,6 +223,57 @@ export function validateBackup(payload: unknown, now: string): ValidBackupData {
     return c && seenCat.has(c) ? c : null;
   };
 
+  // Accounts come before the entries and rules that name them. Older files have none.
+  const accounts: Account[] = [];
+  const seenAccount = new Set<string>();
+  const seenAccountName = new Set<string>();
+  const accountList = list(o.accounts, 'accounts');
+  if (accountList.length > MAX_ACCOUNTS) fail('accounts too many rows');
+  for (const raw of accountList) {
+    assertObj(raw, 'account');
+    const aid = id(raw.id, 'account');
+    if (seenAccount.has(aid)) fail('duplicate account id');
+    seenAccount.add(aid);
+    const name = redactOrMask(text(raw.name, MAX_ACCOUNT_NAME, 'account name', true));
+    // Two accounts with one name could not be told apart by voice: a file that has them is not one of ours.
+    const nameKey = name.toLowerCase().replace(/\s+/g, ' ').trim();
+    if (seenAccountName.has(nameKey)) fail('duplicate account name');
+    seenAccountName.add(nameKey);
+    // A card's balance may be below zero, so this is the one amount that may carry a sign.
+    const start = typeof raw.startingBalance === 'number' ? raw.startingBalance : typeof raw.startingBalance === 'string' && raw.startingBalance.trim() !== '' ? Number(raw.startingBalance) : 0;
+    if (!Number.isFinite(start) || Math.abs(start) > MAX_AMOUNT) fail('account balance');
+    accounts.push({
+      id: aid,
+      name,
+      startingBalance: Math.round(start * 100) / 100,
+      // Exactly one default: the first one flagged keeps it (settled below when none is).
+      isDefault: bool(raw.isDefault) && !accounts.some((a) => a.isDefault),
+      sortOrder: typeof raw.sortOrder === 'number' && Number.isFinite(raw.sortOrder) ? Math.trunc(raw.sortOrder) : accounts.length,
+      createdAt: stamp(raw.createdAt, now),
+    });
+  }
+  if (accounts.length > 0 && !accounts.some((a) => a.isDefault)) accounts[0].isDefault = true;
+  const accountRef = (v: unknown, what: string): string | null => {
+    const a = optId(v, what);
+    return a && seenAccount.has(a) ? a : null;
+  };
+  const accountMoves: AccountMove[] = [];
+  const seenMove = new Set<string>();
+  const moveList = list(o.accountMoves, 'account moves');
+  if (moveList.length > MAX_ACCOUNT_MOVES) fail('account moves too many rows');
+  for (const raw of moveList) {
+    assertObj(raw, 'account move');
+    const mid = id(raw.id, 'account move');
+    if (seenMove.has(mid)) fail('duplicate account move id');
+    seenMove.add(mid);
+    const from = accountRef(raw.fromAccountId, 'account move from');
+    const to = accountRef(raw.toAccountId, 'account move to');
+    const amount = money(raw.amount, 'account move');
+    // A move with an end missing, or from an account to itself, or of nothing, says nothing: it is left out.
+    if (!from || !to || from === to || amount <= 0) continue;
+    accountMoves.push({ id: mid, fromAccountId: from, toAccountId: to, amount, occurredAt: day(raw.occurredAt, 'account move'), note: redactSensitive(text(raw.note, MAX_NOTE_LENGTH, 'account move note')) || null, createdAt: stamp(raw.createdAt, now) });
+  }
+
   const recurringRules: RecurringRule[] = [];
   const seenRule = new Set<string>();
   const ruleList = list(o.recurringRules, 'recurring rules');
@@ -252,6 +307,7 @@ export function validateBackup(payload: unknown, now: string): ValidBackupData {
       anchorDay,
       note: redactSensitive(text(raw.note, MAX_NOTE_LENGTH, 'rule note')) || null,
       active,
+      accountId: accountRef(raw.accountId, 'rule account'),
     });
   }
 
@@ -301,6 +357,7 @@ export function validateBackup(payload: unknown, now: string): ValidBackupData {
       fingerprint,
       importId: importId && seenImport.has(importId) ? importId : null,
       goalId: optId(raw.goalId, 'transaction goal'),
+      accountId: accountRef(raw.accountId, 'transaction account'),
     });
   }
 
@@ -417,7 +474,7 @@ export function validateBackup(payload: unknown, now: string): ValidBackupData {
     carryovers.push({ categoryId: cid, period: raw.period, amount: money(raw.amount, 'carryover amount') });
   }
 
-  return { settings, categories, transactions, recurringRules, goals, keywords, reminders, debts, imports, carryovers };
+  return { settings, categories, transactions, recurringRules, goals, keywords, reminders, debts, imports, carryovers, accounts, accountMoves };
 }
 
 /** Shape the Smart Assist model is asked for; everything is re-checked here. */

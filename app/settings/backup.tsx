@@ -29,6 +29,8 @@ export default function Backup() {
   const debts = useAppStore((s) => s.debts);
   const carryovers = useAppStore((s) => s.carryovers);
   const imports = useAppStore((s) => s.imports);
+  const accounts = useAppStore((s) => s.accounts);
+  const accountMoves = useAppStore((s) => s.accountMoves);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const restoreAll = useAppStore((s) => s.restoreAll);
   const mergeRestore = useAppStore((s) => s.mergeRestore);
@@ -65,13 +67,13 @@ export default function Backup() {
   const snapshot = async () => {
     const db = await getDb();
     const transactions = await allTransactions(db);
-    return buildBackup({ settings, categories, transactions, recurringRules: rules, goals, keywords, reminders, debts, imports, carryovers }, nowIso());
+    return buildBackup({ settings, categories, transactions, recurringRules: rules, goals, keywords, reminders, debts, imports, carryovers, accounts, accountMoves }, nowIso());
   };
 
   const exportCsv = () => run('csv', async () => {
     const db = await getDb();
     const tx = await allTransactions(db);
-    await shareTextFile(`onlybudget-entries-${timestampForFilename()}.csv`, transactionsToCsv(tx, categories, nameOf));
+    await shareTextFile(`onlybudget-entries-${timestampForFilename()}.csv`, transactionsToCsv(tx, categories, nameOf, accounts));
     return t.csvReady;
   });
 

@@ -1,25 +1,26 @@
 import { create } from 'zustand';
-import type { CarryDecision, Category, Debt, Goal, ImportRecord, KeywordMapping, MonthStats, Period, RecurringRule, Reminder, Settings, Transaction } from '@/types';
+import type { Account, AccountMove, CarryDecision, Category, Debt, Goal, ImportRecord, KeywordMapping, MonthStats, Period, RecurringRule, Reminder, Settings, Transaction } from '@/types';
 import type { StatementLine, Tradeline } from '@/statements';
 import { getDb, resetDb, type DB } from '@/db/database';
 import { deleteSnapshot, restoreSnapshotInto, snapshotInfo, type SnapshotInfo } from '@/db/snapshot';
 import * as repo from '@/db/repositories';
-import { addDays, nowIso, toDateString, today } from '@/lib/dates';
+import { isValidDateString, addDays, nowIso, toDateString, today } from '@/lib/dates';
 import { periodContaining, samePeriod, shiftPeriod } from '@/lib/periods';
 import { bucketByPeriod, carryInto, type CarryState } from '@/lib/rollover';
 import { isRecapDay, weekRange, weekRecap, type WeekRecap } from '@/lib/recap';
 import { isReviewTime, periodReview, type PeriodReview } from '@/lib/review';
 import { newId } from '@/lib/ids';
-import { toCurrencyUnits } from '@/lib/money';
+import { MAX_AMOUNT, toCurrencyUnits } from '@/lib/money';
 import { dueOccurrences, resumeFrom } from '@/lib/recurring';
 import { mergeBackup, type MergeSource } from '@/lib/mergeBackup';
 import { learnableWords } from '@/parser';
-import { redactOrMask, redactSensitive, MAX_REMINDERS, MAX_RULES } from '@/lib/validate';
+import { cleanText, redactOrMask, redactSensitive, MAX_REMINDERS, MAX_RULES } from '@/lib/validate';
 import { sweepImportCache } from '@/lib/pdfBytes';
 import { setApiKey } from '@/lib/secrets';
 import { cancelAllReminderNotifications, cancelDailyReminder, cancelReminderNotification, isDailyReminderScheduled, needsRearm, nextOccurrence, notificationPermissionState, scheduleDailyReminder, scheduleReminderNotification, scheduledReminderIds, type PermissionState } from '@/lib/reminders';
 import { sweepExportCache } from '@/lib/files';
 import { buildBackup } from '@/lib/export';
+import { MAX_ACCOUNTS, MAX_ACCOUNT_NAME, accountBalances, accountNameTaken, defaultAccount } from '@/lib/accounts';
 import { shouldAskForReview } from '@/lib/reviewPrompt';
 import { askForReview } from '@/lib/storeReview';
 import { offersPhoneRestore, readPhoneBackup, shouldWritePhoneBackup, wrapPhoneBackup } from '@/lib/phoneBackup';
@@ -90,7 +91,7 @@ interface AppState {
 
   saveGoal: (g: Goal) => Promise<void>;
   removeGoal: (id: string) => Promise<void>;
-  contributeToGoal: (goalId: string, amount: number, opts: { logTransfer: boolean; occurredAt: string; rawInput?: string | null }) => Promise<void>;
+  contributeToGoal: (goalId: string, amount: number, opts: { logTransfer: boolean; occurredAt: string; rawInput?: string | null; accountId?: string | null }) => Promise<void>;
 
   /** Saves and schedules. Returns the permission state so the UI can explain when notifications are off. */
   addReminder: (input: Omit<Reminder, 'id' | 'createdAt' | 'notificationId'>) => Promise<PermissionState>;
@@ -145,6 +146,17 @@ interface AppState {
   deleteSnapshot: () => Promise<void>;
   /** The app lock's cover is up (locked, or in the app switcher): nothing may act for the person until it lifts. */
   appLocked: boolean;
+  /** Optional accounts, money moved between them, and each account's balance by id. */
+  accounts: Account[];
+  accountMoves: AccountMove[];
+  accountBalances: Record<string, number>;
+  /** Adds or changes an account. Answers `name` when the name is empty or taken, `full` at the cap, else `ok`. */
+  saveAccount: (account: { id?: string; name: string; startingBalance: number; isDefault?: boolean }) => Promise<'ok' | 'name' | 'full'>;
+  /** Removes an account; its entries stay, belonging to none. */
+  removeAccount: (id: string) => Promise<void>;
+  /** Moves money between two accounts. Neither income nor spending. Answers false when it makes no sense. */
+  moveMoney: (move: { fromAccountId: string; toAccountId: string; amount: number; occurredAt: string; note?: string | null }) => Promise<boolean>;
+  removeAccountMove: (id: string) => Promise<void>;
   /** The automatic backup (Android: a copy kept where the phone's own backup carries it). */
   phoneBackup: PhoneBackupState;
   refreshPhoneBackup: () => Promise<void>;
@@ -235,6 +247,10 @@ const CATCH_UP_LIMIT = 2000;
 async function catchUp(): Promise<number> {
   const db = await getDb();
   const rules = await repo.allRules(db);
+  // A repeating entry is logged in its own account, else in the default one (none with no accounts).
+  const accounts = await repo.allAccounts(db);
+  const fallbackAccount = defaultAccount(accounts)?.id ?? null;
+  const accountOf = (id: string | null | undefined) => (id && accounts.some((a) => a.id === id) ? id : fallbackAccount);
   const todayStr = today();
   let created = 0;
   for (const rule of rules) {
@@ -256,6 +272,7 @@ async function catchUp(): Promise<number> {
           createdAt: nowIso(),
           isRecurringInstance: true,
           recurringRuleId: rule.id,
+          accountId: accountOf(rule.accountId),
         });
         created += 1;
       }
@@ -294,6 +311,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   backupNudgeDismissedOn: null,
   snapshot: null,
   appLocked: false,
+  accounts: [],
+  accountMoves: [],
+  accountBalances: {},
   phoneBackup: { supported: phoneBackupSupported, enabled: false, writtenAt: null, found: null, offer: false },
 
   // A start that hung (the database never opened) is forgotten so Try again starts from the beginning.
@@ -351,6 +371,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     ]);
     const keywordMap: Record<string, string> = {};
     for (const k of keywords) keywordMap[k.word] = k.categoryId;
+    const [accounts, accountMoves, accountSums] = await Promise.all([repo.allAccounts(db), repo.allAccountMoves(db), repo.accountTotals(db)]);
     // Periods can change shape when the setting or the income rules change; the shown period is re-derived from its first day.
     const period = periodContaining(settings.budgetPeriod, rules, get().period.start);
     const stats = await repo.periodStats(db, period);
@@ -379,7 +400,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       review = periodReview(lastStats, beforeStats.expenses > 0 || beforeStats.income > 0 ? beforeStats : null);
     }
     if (run !== refreshRun) return;
-    set({ settings, categories, goals, rules, keywords, keywordMap, recent, period, stats, lifetime, reminders, debts, imports, fingerprints, carryovers, carry, recap, review, frequent });
+    set({ settings, categories, goals, rules, keywords, keywordMap, recent, period, stats, lifetime, reminders, debts, imports, fingerprints, carryovers, carry, recap, review, frequent, accounts, accountMoves, accountBalances: accountBalances(accounts, accountSums, accountMoves) });
   },
 
   shiftPeriod: async (delta) => {
@@ -395,7 +416,10 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   addTransaction: async (input) => {
     const db = await getDb();
-    const t: Transaction = { ...input, amount: toCurrencyUnits(input.amount, get().settings?.currency ?? 'USD'), note: input.note ? redactSensitive(input.note) || null : null, rawInput: input.rawInput ? redactSensitive(input.rawInput) || null : null, id: newId(), createdAt: nowIso(), isRecurringInstance: false, recurringRuleId: null };
+    // With accounts, an entry that names none goes to the default one; `null` is the person saying "no account".
+    const accounts = get().accounts;
+    const accountId = input.accountId === undefined ? defaultAccount(accounts)?.id ?? null : input.accountId && accounts.some((a) => a.id === input.accountId) ? input.accountId : null;
+    const t: Transaction = { ...input, accountId, amount: toCurrencyUnits(input.amount, get().settings?.currency ?? 'USD'), note: input.note ? redactSensitive(input.note) || null : null, rawInput: input.rawInput ? redactSensitive(input.rawInput) || null : null, id: newId(), createdAt: nowIso(), isRecurringInstance: false, recurringRuleId: null };
     await repo.insertTransaction(db, t);
     set({ lastSavedId: t.id });
     await get().refresh();
@@ -518,6 +542,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         isRecurringInstance: false,
         recurringRuleId: null,
         goalId: goal.id,
+        // The transfer leaves the account said, else the one new entries go to.
+        accountId: opts.accountId === undefined ? defaultAccount(get().accounts)?.id ?? null : opts.accountId && get().accounts.some((a) => a.id === opts.accountId) ? opts.accountId : null,
       });
     }
     set({ lastSavedId: transferId });
@@ -768,7 +794,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   mergeRestore: async (data) => {
     const db = await getDb();
     const { categories, rules, goals, keywords, reminders, debts, imports, carryovers } = get();
-    const here: MergeSource = { categories, transactions: await repo.allTransactions(db), recurringRules: rules, goals, keywords, reminders, debts, imports, carryovers };
+    const here: MergeSource = { categories, transactions: await repo.allTransactions(db), recurringRules: rules, goals, keywords, reminders, debts, imports, carryovers, accounts: get().accounts, accountMoves: get().accountMoves };
     const plan = mergeBackup(here, data);
     // The per-file caps protect the phone; adding to what is here must respect them too.
     if (here.reminders.length + plan.reminders.length > MAX_REMINDERS || here.recurringRules.length + plan.recurringRules.length > MAX_RULES) throw new Error('MERGE_TOO_MANY');
@@ -824,6 +850,45 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ snapshot: null });
   },
 
+  saveAccount: async (input) => {
+    const db = await getDb();
+    const accounts = get().accounts;
+    const existing = input.id ? accounts.find((a) => a.id === input.id) ?? null : null;
+    const name = redactOrMask(cleanText(input.name, MAX_ACCOUNT_NAME));
+    if (!name || accountNameTaken(accounts, name, existing?.id ?? null)) return 'name';
+    if (!existing && accounts.length >= MAX_ACCOUNTS) return 'full';
+    const start = Number.isFinite(input.startingBalance) && Math.abs(input.startingBalance) <= MAX_AMOUNT ? toCurrencyUnits(input.startingBalance, get().settings?.currency ?? 'USD') : 0;
+    // The first account is the default; the default can be moved to another account but never simply switched off.
+    const isDefault = accounts.length === 0 || (existing ? existing.isDefault || !!input.isDefault : !!input.isDefault);
+    await repo.upsertAccount(db, { id: existing?.id ?? newId(), name, startingBalance: start, isDefault, sortOrder: existing?.sortOrder ?? accounts.reduce((m, a) => Math.max(m, a.sortOrder), 0) + 1, createdAt: existing?.createdAt ?? nowIso() });
+    await get().refresh();
+    return 'ok';
+  },
+
+  removeAccount: async (id) => {
+    const db = await getDb();
+    await repo.deleteAccount(db, id);
+    await get().refresh();
+  },
+
+  moveMoney: async (move) => {
+    const { accounts, settings } = get();
+    const amount = toCurrencyUnits(move.amount, settings?.currency ?? 'USD');
+    const known = (id: string) => accounts.some((a) => a.id === id);
+    if (!known(move.fromAccountId) || !known(move.toAccountId) || move.fromAccountId === move.toAccountId) return false;
+    if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT || !isValidDateString(move.occurredAt)) return false;
+    const db = await getDb();
+    await repo.insertAccountMove(db, { id: newId(), fromAccountId: move.fromAccountId, toAccountId: move.toAccountId, amount, occurredAt: move.occurredAt, note: move.note ? redactSensitive(cleanText(move.note, 200)) || null : null, createdAt: nowIso() });
+    await get().refresh();
+    return true;
+  },
+
+  removeAccountMove: async (id) => {
+    const db = await getDb();
+    await repo.deleteAccountMove(db, id);
+    await get().refresh();
+  },
+
   refreshPhoneBackup: async () => {
     if (!phoneBackupSupported) return;
     const db = await getDb();
@@ -876,7 +941,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       const s = get();
       if (!s.settings) return;
       const transactions = await repo.allTransactions(db);
-      const payload = buildBackup({ settings: s.settings, categories: s.categories, transactions, recurringRules: s.rules, goals: s.goals, keywords: s.keywords, reminders: s.reminders, debts: s.debts, imports: s.imports, carryovers: s.carryovers }, now);
+      const payload = buildBackup({ settings: s.settings, categories: s.categories, transactions, recurringRules: s.rules, goals: s.goals, keywords: s.keywords, reminders: s.reminders, debts: s.debts, imports: s.imports, carryovers: s.carryovers, accounts: s.accounts, accountMoves: s.accountMoves }, now);
       const first = await repo.getAppState(db, 'trial.firstSeen');
       await writePhoneBackupFile(JSON.stringify(wrapPhoneBackup(payload, now, first)));
       await repo.setAppState(db, 'backup.phoneWrittenAt', now);

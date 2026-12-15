@@ -1,4 +1,4 @@
-import type { Accent, Attitude, CarryDecision, Category, CategoryTotal, Debt, DebtType, Goal, ImportRecord, KeywordMapping, MonthStats, Period, RecurringRule, Reminder, ReminderRepeat, Rollover, Settings, Tier, Transaction, TxType, Voice } from '@/types';
+import type { Accent, Account, AccountMove, Attitude, CarryDecision, Category, CategoryTotal, Debt, DebtType, Goal, ImportRecord, KeywordMapping, MonthStats, Period, RecurringRule, Reminder, ReminderRepeat, Rollover, Settings, Tier, Transaction, TxType, Voice } from '@/types';
 import { TIERS } from '@/lib/tiers';
 import type { DB } from './database';
 import { isValidDateString, monthKey, monthRange } from '@/lib/dates';
@@ -8,12 +8,12 @@ import { isValidDateString, monthKey, monthRange } from '@/lib/dates';
 type TxRow = {
   id: string; amount: number; type: TxType; category_id: string | null; note: string | null; raw_input: string | null;
   occurred_at: string; created_at: string; is_recurring_instance: number; recurring_rule_id: string | null;
-  fingerprint?: string | null; import_id?: string | null; goal_id?: string | null;
+  fingerprint?: string | null; import_id?: string | null; goal_id?: string | null; account_id?: string | null;
 };
 const toTx = (r: TxRow): Transaction => ({
   id: r.id, amount: r.amount, type: r.type, categoryId: r.category_id, note: r.note, rawInput: r.raw_input,
   occurredAt: r.occurred_at, createdAt: r.created_at, isRecurringInstance: r.is_recurring_instance === 1, recurringRuleId: r.recurring_rule_id,
-  fingerprint: r.fingerprint ?? null, importId: r.import_id ?? null, goalId: r.goal_id ?? null,
+  fingerprint: r.fingerprint ?? null, importId: r.import_id ?? null, goalId: r.goal_id ?? null, accountId: r.account_id ?? null,
 });
 
 type CatRow = { id: string; name: string; icon: string | null; kind: TxType; monthly_limit: number | null; is_default: number; archived: number; sort_order: number; rollover?: string | null; rollover_since?: string | null; tier?: string | null };
@@ -25,9 +25,9 @@ const toCat = (r: CatRow): Category => ({
   tier: TIERS.includes(r.tier as Tier) ? (r.tier as Tier) : null,
 });
 
-type RuleRow = { id: string; amount: number; type: TxType; category_id: string | null; frequency: RecurringRule['frequency']; next_occurrence: string; note: string | null; active: number; anchor_day: number | null };
+type RuleRow = { id: string; amount: number; type: TxType; category_id: string | null; frequency: RecurringRule['frequency']; next_occurrence: string; note: string | null; active: number; anchor_day: number | null; account_id?: string | null };
 const toRule = (r: RuleRow): RecurringRule => ({
-  id: r.id, amount: r.amount, type: r.type, categoryId: r.category_id, frequency: r.frequency, nextOccurrence: r.next_occurrence, note: r.note, active: r.active === 1, anchorDay: r.anchor_day ?? null,
+  id: r.id, amount: r.amount, type: r.type, categoryId: r.category_id, frequency: r.frequency, nextOccurrence: r.next_occurrence, note: r.note, active: r.active === 1, anchorDay: r.anchor_day ?? null, accountId: r.account_id ?? null,
 });
 
 type GoalRow = { id: string; name: string; kind: string | null; target_amount: number; current_amount: number; target_date: string | null; created_at: string; completed: number; starting_amount?: number | null };
@@ -54,9 +54,9 @@ const toSettings = (r: SettingsRow): Settings => ({
 
 export async function insertTransaction(db: DB, t: Transaction): Promise<void> {
   await db.runAsync(
-    `INSERT INTO transactions (id, amount, type, category_id, note, raw_input, occurred_at, created_at, is_recurring_instance, recurring_rule_id, fingerprint, import_id, goal_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [t.id, t.amount, t.type, t.categoryId, t.note, t.rawInput, t.occurredAt, t.createdAt, t.isRecurringInstance ? 1 : 0, t.recurringRuleId, t.fingerprint ?? null, t.importId ?? null, t.goalId ?? null],
+    `INSERT INTO transactions (id, amount, type, category_id, note, raw_input, occurred_at, created_at, is_recurring_instance, recurring_rule_id, fingerprint, import_id, goal_id, account_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [t.id, t.amount, t.type, t.categoryId, t.note, t.rawInput, t.occurredAt, t.createdAt, t.isRecurringInstance ? 1 : 0, t.recurringRuleId, t.fingerprint ?? null, t.importId ?? null, t.goalId ?? null, t.accountId ?? null],
   );
 }
 
@@ -117,8 +117,8 @@ export async function deleteDebt(db: DB, id: string): Promise<void> {
 
 export async function updateTransaction(db: DB, t: Transaction): Promise<void> {
   await db.runAsync(
-    `UPDATE transactions SET amount = ?, type = ?, category_id = ?, note = ?, occurred_at = ? WHERE id = ?`,
-    [t.amount, t.type, t.categoryId, t.note, t.occurredAt, t.id],
+    `UPDATE transactions SET amount = ?, type = ?, category_id = ?, note = ?, occurred_at = ?, account_id = ? WHERE id = ?`,
+    [t.amount, t.type, t.categoryId, t.note, t.occurredAt, t.accountId ?? null, t.id],
   );
 }
 
@@ -172,6 +172,8 @@ export interface TransactionQuery {
   search?: string;
   type?: TxType | null;
   categoryId?: string | null;
+  /** Only entries in this account. */
+  accountId?: string | null;
   from?: string | null;
   to?: string | null;
   limit?: number;
@@ -205,6 +207,7 @@ function filterTransactions(q: TransactionQuery): { where: string; params: (stri
   }
   if (q.type) { where.push('type = ?'); params.push(q.type); }
   if (q.categoryId) { where.push('category_id = ?'); params.push(q.categoryId); }
+  if (q.accountId) { where.push('account_id = ?'); params.push(q.accountId); }
   if (q.from) { where.push('occurred_at >= ?'); params.push(q.from); }
   if (q.to) { where.push('occurred_at <= ?'); params.push(q.to); }
   return { where: where.length ? `WHERE ${where.join(' AND ')}` : '', params };
@@ -315,6 +318,63 @@ export async function dayTotals(db: DB, from: string, to: string): Promise<{ day
   return rows.map((r) => ({ day: r.occurred_at, categoryId: r.category_id, type: r.type, total: cents(r.total) }));
 }
 
+// ---------- accounts ----------
+
+type AccountRow = { id: string; name: string; starting_balance: number; is_default: number; sort_order: number; created_at: string };
+const toAccount = (r: AccountRow): Account => ({ id: r.id, name: r.name, startingBalance: r.starting_balance, isDefault: r.is_default === 1, sortOrder: r.sort_order, createdAt: r.created_at });
+type MoveRow = { id: string; from_account: string; to_account: string; amount: number; occurred_at: string; note: string | null; created_at: string };
+const toMove = (r: MoveRow): AccountMove => ({ id: r.id, fromAccountId: r.from_account, toAccountId: r.to_account, amount: r.amount, occurredAt: r.occurred_at, note: r.note, createdAt: r.created_at });
+
+export async function allAccounts(db: DB): Promise<Account[]> {
+  return (await db.getAllAsync<AccountRow>('SELECT * FROM accounts ORDER BY sort_order ASC, created_at ASC')).map(toAccount);
+}
+
+/** Saves an account. Making it the default takes the flag from every other account in the same step. */
+export async function upsertAccount(db: DB, a: Account): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    if (a.isDefault) await db.runAsync('UPDATE accounts SET is_default = 0 WHERE id <> ?', [a.id]);
+    await db.runAsync(
+      `INSERT INTO accounts (id, name, starting_balance, is_default, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET name = excluded.name, starting_balance = excluded.starting_balance, is_default = excluded.is_default, sort_order = excluded.sort_order`,
+      [a.id, a.name, a.startingBalance, a.isDefault ? 1 : 0, a.sortOrder, a.createdAt],
+    );
+  });
+}
+
+/**
+ * Removes an account. Its entries and repeating rules stay and simply belong to no account; money moved
+ * to or from it goes with it, since a move with one end missing says nothing. If it was the default,
+ * the oldest account left becomes the default.
+ */
+export async function deleteAccount(db: DB, id: string): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('UPDATE transactions SET account_id = NULL WHERE account_id = ?', [id]);
+    await db.runAsync('UPDATE recurring_rules SET account_id = NULL WHERE account_id = ?', [id]);
+    await db.runAsync('DELETE FROM account_moves WHERE from_account = ? OR to_account = ?', [id, id]);
+    await db.runAsync('DELETE FROM accounts WHERE id = ?', [id]);
+    const left = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM accounts WHERE is_default = 1');
+    if ((left?.n ?? 0) === 0) await db.runAsync('UPDATE accounts SET is_default = 1 WHERE id = (SELECT id FROM accounts ORDER BY sort_order ASC, created_at ASC LIMIT 1)');
+  });
+}
+
+export async function allAccountMoves(db: DB): Promise<AccountMove[]> {
+  return (await db.getAllAsync<MoveRow>('SELECT * FROM account_moves ORDER BY occurred_at DESC, created_at DESC')).map(toMove);
+}
+
+export async function insertAccountMove(db: DB, m: AccountMove): Promise<void> {
+  await db.runAsync('INSERT INTO account_moves (id, from_account, to_account, amount, occurred_at, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [m.id, m.fromAccountId, m.toAccountId, m.amount, m.occurredAt, m.note, m.createdAt]);
+}
+
+export async function deleteAccountMove(db: DB, id: string): Promise<void> {
+  await db.runAsync('DELETE FROM account_moves WHERE id = ?', [id]);
+}
+
+/** What came in and went out of each account, over every entry that belongs to one. */
+export async function accountTotals(db: DB): Promise<{ accountId: string; type: TxType; total: number }[]> {
+  const rows = await db.getAllAsync<{ account_id: string; type: TxType; total: number }>('SELECT account_id, type, SUM(amount) AS total FROM transactions WHERE account_id IS NOT NULL GROUP BY account_id, type');
+  return rows.map((r) => ({ accountId: r.account_id, type: r.type, total: cents(r.total) }));
+}
+
 // ---------- categories ----------
 
 export async function allCategories(db: DB): Promise<Category[]> {
@@ -348,9 +408,9 @@ export async function allRules(db: DB): Promise<RecurringRule[]> {
 
 export async function upsertRule(db: DB, r: RecurringRule): Promise<void> {
   await db.runAsync(
-    `INSERT INTO recurring_rules (id, amount, type, category_id, frequency, next_occurrence, note, active, anchor_day) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET amount = excluded.amount, type = excluded.type, category_id = excluded.category_id, frequency = excluded.frequency, next_occurrence = excluded.next_occurrence, note = excluded.note, active = excluded.active, anchor_day = excluded.anchor_day`,
-    [r.id, r.amount, r.type, r.categoryId, r.frequency, r.nextOccurrence, r.note, r.active ? 1 : 0, r.anchorDay ?? null],
+    `INSERT INTO recurring_rules (id, amount, type, category_id, frequency, next_occurrence, note, active, anchor_day, account_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET amount = excluded.amount, type = excluded.type, category_id = excluded.category_id, frequency = excluded.frequency, next_occurrence = excluded.next_occurrence, note = excluded.note, active = excluded.active, anchor_day = excluded.anchor_day, account_id = excluded.account_id`,
+    [r.id, r.amount, r.type, r.categoryId, r.frequency, r.nextOccurrence, r.note, r.active ? 1 : 0, r.anchorDay ?? null, r.accountId ?? null],
   );
 }
 
@@ -449,25 +509,31 @@ export async function setAppState(db: DB, key: string, value: string): Promise<v
 /** Adds the rows a merge picked (`mergeBackup`), leaving everything already here untouched. */
 export async function addData(
   db: DB,
-  data: { categories: Category[]; transactions: Transaction[]; recurringRules: RecurringRule[]; goals: Goal[]; keywords: KeywordMapping[]; reminders: Reminder[]; debts: Debt[]; imports: ImportRecord[]; carryovers: CarryDecision[] },
+  data: { categories: Category[]; transactions: Transaction[]; recurringRules: RecurringRule[]; goals: Goal[]; keywords: KeywordMapping[]; reminders: Reminder[]; debts: Debt[]; imports: ImportRecord[]; carryovers: CarryDecision[]; accounts?: Account[]; accountMoves?: AccountMove[] },
 ): Promise<void> {
   await db.withTransactionAsync(async () => {
+    for (const a of data.accounts ?? []) {
+      await db.runAsync('INSERT OR IGNORE INTO accounts (id, name, starting_balance, is_default, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)', [a.id, a.name, a.startingBalance, a.isDefault ? 1 : 0, a.sortOrder, a.createdAt]);
+    }
+    for (const m of data.accountMoves ?? []) {
+      await db.runAsync('INSERT OR IGNORE INTO account_moves (id, from_account, to_account, amount, occurred_at, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [m.id, m.fromAccountId, m.toAccountId, m.amount, m.occurredAt, m.note, m.createdAt]);
+    }
     for (const c of data.categories) {
       await db.runAsync('INSERT OR IGNORE INTO categories (id, name, icon, kind, monthly_limit, is_default, archived, sort_order, rollover, rollover_since, tier) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [c.id, c.name, c.icon, c.kind, c.monthlyLimit, c.isDefault ? 1 : 0, c.archived ? 1 : 0, c.sortOrder, c.rollover ?? 'reset', c.rolloverSince ?? null, c.tier ?? null]);
     }
     for (const d of data.carryovers) await db.runAsync('INSERT OR IGNORE INTO carryovers (category_id, period, amount) VALUES (?, ?, ?)', [d.categoryId, d.period, d.amount]);
     for (const r of data.recurringRules) {
-      await db.runAsync('INSERT OR IGNORE INTO recurring_rules (id, amount, type, category_id, frequency, next_occurrence, note, active, anchor_day) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [r.id, r.amount, r.type, r.categoryId, r.frequency, r.nextOccurrence, r.note, r.active ? 1 : 0, r.anchorDay ?? null]);
+      await db.runAsync('INSERT OR IGNORE INTO recurring_rules (id, amount, type, category_id, frequency, next_occurrence, note, active, anchor_day, account_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [r.id, r.amount, r.type, r.categoryId, r.frequency, r.nextOccurrence, r.note, r.active ? 1 : 0, r.anchorDay ?? null, r.accountId ?? null]);
     }
     for (const r of data.imports) {
       await db.runAsync('INSERT OR IGNORE INTO imports (id, kind, file_name, period_start, period_end, count, imported_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
         [r.id, r.kind, r.fileName, r.periodStart, r.periodEnd, r.count, r.importedAt]);
     }
     for (const t of data.transactions) {
-      await db.runAsync('INSERT OR IGNORE INTO transactions (id, amount, type, category_id, note, raw_input, occurred_at, created_at, is_recurring_instance, recurring_rule_id, fingerprint, import_id, goal_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [t.id, t.amount, t.type, t.categoryId, t.note, t.rawInput, t.occurredAt, t.createdAt, t.isRecurringInstance ? 1 : 0, t.recurringRuleId, t.fingerprint ?? null, t.importId ?? null, t.goalId ?? null]);
+      await db.runAsync('INSERT OR IGNORE INTO transactions (id, amount, type, category_id, note, raw_input, occurred_at, created_at, is_recurring_instance, recurring_rule_id, fingerprint, import_id, goal_id, account_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [t.id, t.amount, t.type, t.categoryId, t.note, t.rawInput, t.occurredAt, t.createdAt, t.isRecurringInstance ? 1 : 0, t.recurringRuleId, t.fingerprint ?? null, t.importId ?? null, t.goalId ?? null, t.accountId ?? null]);
     }
     for (const g of data.goals) {
       await db.runAsync('INSERT OR IGNORE INTO goals (id, name, kind, target_amount, current_amount, target_date, created_at, completed, starting_amount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -486,10 +552,16 @@ export async function addData(
 
 export async function replaceAllData(
   db: DB,
-  data: { settings: Settings; categories: Category[]; transactions: Transaction[]; recurringRules: RecurringRule[]; goals: Goal[]; keywords: KeywordMapping[]; reminders?: Reminder[]; debts?: Debt[]; imports?: ImportRecord[]; carryovers?: CarryDecision[] },
+  data: { settings: Settings; categories: Category[]; transactions: Transaction[]; recurringRules: RecurringRule[]; goals: Goal[]; keywords: KeywordMapping[]; reminders?: Reminder[]; debts?: Debt[]; imports?: ImportRecord[]; carryovers?: CarryDecision[]; accounts?: Account[]; accountMoves?: AccountMove[] },
 ): Promise<void> {
   await db.withTransactionAsync(async () => {
-    await db.execAsync('DELETE FROM transactions; DELETE FROM recurring_rules; DELETE FROM goals; DELETE FROM keyword_mappings; DELETE FROM categories; DELETE FROM reminders; DELETE FROM imports; DELETE FROM debts; DELETE FROM carryovers;');
+    await db.execAsync('DELETE FROM transactions; DELETE FROM recurring_rules; DELETE FROM goals; DELETE FROM keyword_mappings; DELETE FROM categories; DELETE FROM reminders; DELETE FROM imports; DELETE FROM debts; DELETE FROM carryovers; DELETE FROM accounts; DELETE FROM account_moves;');
+    for (const a of data.accounts ?? []) {
+      await db.runAsync('INSERT OR IGNORE INTO accounts (id, name, starting_balance, is_default, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)', [a.id, a.name, a.startingBalance, a.isDefault ? 1 : 0, a.sortOrder, a.createdAt]);
+    }
+    for (const m of data.accountMoves ?? []) {
+      await db.runAsync('INSERT OR IGNORE INTO account_moves (id, from_account, to_account, amount, occurred_at, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [m.id, m.fromAccountId, m.toAccountId, m.amount, m.occurredAt, m.note, m.createdAt]);
+    }
     for (const c of data.categories) {
       await db.runAsync('INSERT INTO categories (id, name, icon, kind, monthly_limit, is_default, archived, sort_order, rollover, rollover_since, tier) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [c.id, c.name, c.icon, c.kind, c.monthlyLimit, c.isDefault ? 1 : 0, c.archived ? 1 : 0, c.sortOrder, c.rollover ?? 'reset', c.rolloverSince ?? null, c.tier ?? null]);
@@ -498,16 +570,16 @@ export async function replaceAllData(
       await db.runAsync('INSERT OR REPLACE INTO carryovers (category_id, period, amount) VALUES (?, ?, ?)', [d.categoryId, d.period, d.amount]);
     }
     for (const r of data.recurringRules) {
-      await db.runAsync('INSERT INTO recurring_rules (id, amount, type, category_id, frequency, next_occurrence, note, active, anchor_day) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [r.id, r.amount, r.type, r.categoryId, r.frequency, r.nextOccurrence, r.note, r.active ? 1 : 0, r.anchorDay ?? null]);
+      await db.runAsync('INSERT INTO recurring_rules (id, amount, type, category_id, frequency, next_occurrence, note, active, anchor_day, account_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [r.id, r.amount, r.type, r.categoryId, r.frequency, r.nextOccurrence, r.note, r.active ? 1 : 0, r.anchorDay ?? null, r.accountId ?? null]);
     }
     for (const r of data.imports ?? []) {
       await db.runAsync('INSERT INTO imports (id, kind, file_name, period_start, period_end, count, imported_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
         [r.id, r.kind, r.fileName, r.periodStart, r.periodEnd, r.count, r.importedAt]);
     }
     for (const t of data.transactions) {
-      await db.runAsync('INSERT INTO transactions (id, amount, type, category_id, note, raw_input, occurred_at, created_at, is_recurring_instance, recurring_rule_id, fingerprint, import_id, goal_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [t.id, t.amount, t.type, t.categoryId, t.note, t.rawInput, t.occurredAt, t.createdAt, t.isRecurringInstance ? 1 : 0, t.recurringRuleId, t.fingerprint ?? null, t.importId ?? null, t.goalId ?? null]);
+      await db.runAsync('INSERT INTO transactions (id, amount, type, category_id, note, raw_input, occurred_at, created_at, is_recurring_instance, recurring_rule_id, fingerprint, import_id, goal_id, account_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [t.id, t.amount, t.type, t.categoryId, t.note, t.rawInput, t.occurredAt, t.createdAt, t.isRecurringInstance ? 1 : 0, t.recurringRuleId, t.fingerprint ?? null, t.importId ?? null, t.goalId ?? null, t.accountId ?? null]);
     }
     for (const g of data.goals) {
       await db.runAsync('INSERT INTO goals (id, name, kind, target_amount, current_amount, target_date, created_at, completed, starting_amount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',

@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { Category, TxType } from '@/types';
+import type { Account, Category, TxType } from '@/types';
 import { radius, spacing, useTheme } from '@/theme';
 import { addDays, clockLabel, daysInMonth, friendlyDate, fromDateString, isValidDateString, today } from '@/lib/dates';
-import { categoryName, useDateFormat, useT } from '@/i18n';
+import { categoryName, useDateFormat, useMoney, useT } from '@/i18n';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Button, Chip, Field, Icon, ListItem, Row, Text } from './ui';
 
@@ -67,6 +67,34 @@ export function CategoryPicker({ visible, onClose, onPick, kind, selectedId, cat
           />
         )}
       />
+    </Sheet>
+  );
+}
+
+/** Which account an entry belongs to. `none` adds a last row that clears it ("No account", "Any account"). */
+export function AccountPicker({ visible, onClose, onPick, selectedId, accounts, balances, none }: {
+  visible: boolean;
+  onClose: () => void;
+  onPick: (id: string | null) => void;
+  selectedId: string | null;
+  accounts: Account[];
+  balances?: Record<string, number>;
+  none?: string;
+}) {
+  const t = useT();
+  const money = useMoney();
+  return (
+    <Sheet visible={visible} onClose={onClose} title={t.account} scroll>
+      {accounts.map((a) => (
+        <ListItem
+          key={a.id}
+          title={a.name}
+          subtitle={balances ? money(balances[a.id] ?? 0, { compact: true }) : null}
+          right={a.id === selectedId ? <Text variant="body">✓</Text> : null}
+          onPress={() => { onPick(a.id); onClose(); }}
+        />
+      ))}
+      {none ? <ListItem title={none} right={selectedId == null ? <Text variant="body">✓</Text> : null} onPress={() => { onPick(null); onClose(); }} /> : null}
     </Sheet>
   );
 }

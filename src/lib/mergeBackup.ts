@@ -6,9 +6,11 @@
  * Rules: a row whose id is already here is left alone (the phone's copy wins). A category with the same
  * name and kind as one already here is the same category, and everything that pointed at it is pointed at
  * the one here. An entry whose fingerprint is already here (the same statement line imported on both
- * phones) is not added twice. The settings are never touched.
+ * phones) is not added twice. The settings are never touched. An account with the same name as one here is
+ * the same account; an account that comes in new never takes the default from the phone's own.
  */
-import type { CarryDecision, Category, Debt, Goal, ImportRecord, KeywordMapping, RecurringRule, Reminder, Transaction } from '@/types';
+import { MAX_ACCOUNTS } from './accounts';
+import type { Account, AccountMove, CarryDecision, Category, Debt, Goal, ImportRecord, KeywordMapping, RecurringRule, Reminder, Transaction } from '@/types';
 
 export interface MergeSource {
   categories: Category[];
@@ -20,9 +22,14 @@ export interface MergeSource {
   debts: Debt[];
   imports: ImportRecord[];
   carryovers: CarryDecision[];
+  /** Missing in files, and on phones, from before accounts existed. */
+  accounts?: Account[];
+  accountMoves?: AccountMove[];
 }
 
 export interface MergePlan extends MergeSource {
+  accounts: Account[];
+  accountMoves: AccountMove[];
   /** Incoming category id → the id it becomes on this phone (only where they differ). */
   categoryMap: Record<string, string>;
   /** Entries left out because they were already here, by id or by fingerprint. */
@@ -49,8 +56,40 @@ export function mergeBackup(here: MergeSource, incoming: MergeSource): MergePlan
   }
   const cat = (id: string | null): string | null => (id == null ? null : hereIds.has(categoryMap[id] ?? id) ? (categoryMap[id] ?? id) : null);
 
+  // Accounts: the same id or the same name is the same account; the rest come in, up to the cap.
+  const hereAccounts = here.accounts ?? [];
+  const accountMap: Record<string, string> = {};
+  const accountIds = new Set(hereAccounts.map((a) => a.id));
+  const accountKey = (a: Account) => a.name.toLowerCase().replace(/\s+/g, ' ').trim();
+  const accountByName = new Map(hereAccounts.map((a) => [accountKey(a), a.id]));
+  let accountOrder = hereAccounts.reduce((m, a) => Math.max(m, a.sortOrder), 0);
+  const accounts: Account[] = [];
+  for (const a of incoming.accounts ?? []) {
+    if (accountIds.has(a.id)) continue;
+    const same = accountByName.get(accountKey(a));
+    if (same) { accountMap[a.id] = same; continue; }
+    if (accountIds.size >= MAX_ACCOUNTS) continue;
+    accountOrder += 1;
+    // The phone keeps its own default; with no account here yet, the file's default stays the default.
+    accounts.push({ ...a, sortOrder: accountOrder, isDefault: hereAccounts.length === 0 && a.isDefault && !accounts.some((x) => x.isDefault) });
+    accountIds.add(a.id);
+    accountByName.set(accountKey(a), a.id);
+  }
+  if (hereAccounts.length === 0 && accounts.length > 0 && !accounts.some((a) => a.isDefault)) accounts[0].isDefault = true;
+  const acct = (id: string | null | undefined): string | null => (id == null ? null : accountIds.has(accountMap[id] ?? id) ? (accountMap[id] ?? id) : null);
+  const moveIds = new Set((here.accountMoves ?? []).map((m) => m.id));
+  const accountMoves: AccountMove[] = [];
+  for (const m of incoming.accountMoves ?? []) {
+    if (moveIds.has(m.id)) continue;
+    const from = acct(m.fromAccountId);
+    const to = acct(m.toAccountId);
+    if (!from || !to || from === to) continue;
+    moveIds.add(m.id);
+    accountMoves.push({ ...m, fromAccountId: from, toAccountId: to });
+  }
+
   const ruleIds = new Set(here.recurringRules.map((r) => r.id));
-  const recurringRules = incoming.recurringRules.filter((r) => !ruleIds.has(r.id)).map((r) => ({ ...r, categoryId: cat(r.categoryId) }));
+  const recurringRules = incoming.recurringRules.filter((r) => !ruleIds.has(r.id)).map((r) => ({ ...r, categoryId: cat(r.categoryId), accountId: acct(r.accountId) }));
   for (const r of recurringRules) ruleIds.add(r.id);
 
   const goalIds = new Set(here.goals.map((g) => g.id));
@@ -86,6 +125,7 @@ export function mergeBackup(here: MergeSource, incoming: MergeSource): MergePlan
       isRecurringInstance: !!(t.recurringRuleId && ruleIds.has(t.recurringRuleId)) && t.isRecurringInstance,
       importId: t.importId && importIds.has(t.importId) ? t.importId : null,
       goalId: t.goalId && goalLinkOk(t.goalId) ? t.goalId : null,
+      accountId: acct(t.accountId),
     });
   }
 
@@ -107,5 +147,5 @@ export function mergeBackup(here: MergeSource, incoming: MergeSource): MergePlan
     carryovers.push({ ...c, categoryId: id });
   }
 
-  return { categories, transactions, recurringRules, goals, keywords, reminders, debts, imports, carryovers, categoryMap, skippedTransactions };
+  return { categories, transactions, recurringRules, goals, keywords, reminders, debts, imports, carryovers, accounts, accountMoves, categoryMap, skippedTransactions };
 }

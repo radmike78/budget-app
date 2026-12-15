@@ -10,7 +10,7 @@ import { spacing, useTheme } from '@/theme';
 import { addDays, friendlyDate, isValidDateString, monthKey, monthRange, shiftMonthKey, today } from '@/lib/dates';
 import { hasPayRules, periodContaining, shiftPeriod } from '@/lib/periods';
 import { categoryName, useDateFormat, useMoney, useT } from '@/i18n';
-import { CategoryPicker } from '@/components/pickers';
+import { AccountPicker, CategoryPicker } from '@/components/pickers';
 import { TransactionRow } from '@/components/TransactionRow';
 import { Button, CONTENT_MAX_WIDTH, Chip, ChipRow, EmptyState, Field, Text } from '@/components/ui';
 
@@ -20,7 +20,7 @@ type Range = 'month' | 'last_month' | '90d' | 'all' | 'custom';
  * "See in History" under an answer opens this tab with the entries behind it: a span of days, a type, a sort, and
  * the words or category asked about. Everything comes from the address and is checked like typed text.
  */
-function linkFromParams(p: Record<string, string | string[] | undefined>, categoryIds: Set<string>) {
+function linkFromParams(p: Record<string, string | string[] | undefined>, categoryIds: Set<string>, accountIds: Set<string>) {
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? '';
   const from = one(p.from);
   const to = one(p.to);
@@ -28,12 +28,14 @@ function linkFromParams(p: Record<string, string | string[] | undefined>, catego
   const type = one(p.type);
   const sort = one(p.sort);
   const cat = one(p.cat);
+  const acct = one(p.acct);
   return {
     span,
     type: (type === 'expense' || type === 'income' ? type : null) as TxType | null,
     sort: (sort === 'amount' || sort === 'type' || sort === 'date' ? sort : null) as TransactionSort | null,
     search: one(p.q).slice(0, 200),
     categoryId: cat && categoryIds.has(cat) ? cat : null,
+    accountId: acct && accountIds.has(acct) ? acct : null,
   };
 }
 
@@ -49,23 +51,27 @@ export default function HistoryScreen() {
   const categories = useAppStore((s) => s.categories);
   const recent = useAppStore((s) => s.recent); // changes whenever data changes; used to re-query
   const fmt = useDateFormat();
-  const params = useLocalSearchParams<{ from?: string; to?: string; type?: string; sort?: string; q?: string; cat?: string }>();
-  const link = useMemo(() => linkFromParams(params, new Set(categories.map((c) => c.id))), [params, categories]);
+  const params = useLocalSearchParams<{ from?: string; to?: string; type?: string; sort?: string; q?: string; cat?: string; acct?: string }>();
+  const accounts = useAppStore((s) => s.accounts);
+  const link = useMemo(() => linkFromParams(params, new Set(categories.map((c) => c.id)), new Set(accounts.map((a) => a.id))), [params, categories, accounts]);
   const [search, setSearch] = useState(link.search);
   const [type, setType] = useState<TxType | null>(link.type);
   const [categoryId, setCategoryId] = useState<string | null>(link.categoryId);
-  const [range, setRange] = useState<Range>(link.span ? 'custom' : 'month');
+  const [accountId, setAccountId] = useState<string | null>(link.accountId);
+  const [showAccount, setShowAccount] = useState(false);
+  // An account opened from its own screen shows everything in it, whenever it happened.
+  const [range, setRange] = useState<Range>(link.span ? 'custom' : link.accountId ? 'all' : 'month');
   const [customSpan, setCustomSpan] = useState(link.span);
   const [sort, setSort] = useState<TransactionSort>(link.sort ?? 'date');
   const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
   // A later "See in History" while the tab is already open replaces the filters with the new ones.
-  const linkKey = `${link.span?.start}|${link.span?.end}|${link.type}|${link.sort}|${link.search}|${link.categoryId}`;
+  const linkKey = `${link.span?.start}|${link.span?.end}|${link.type}|${link.sort}|${link.search}|${link.categoryId}|${link.accountId}`;
   const firstLink = useRef(linkKey);
   useEffect(() => {
     if (firstLink.current === linkKey) return;
     firstLink.current = linkKey;
-    if (!link.span) return;
-    setSearch(link.search); setType(link.type); setCategoryId(link.categoryId); setRange('custom'); setCustomSpan(link.span); setSort(link.sort ?? 'date'); setDirection('desc');
+    if (!link.span && !link.accountId) return;
+    setSearch(link.search); setType(link.type); setCategoryId(link.categoryId); setAccountId(link.accountId); setRange(link.span ? 'custom' : 'all'); setCustomSpan(link.span); setSort(link.sort ?? 'date'); setDirection('desc');
   }, [linkKey, link]);
   const [showCat, setShowCat] = useState(false);
   const [rows, setRows] = useState<Transaction[]>([]);
@@ -113,20 +119,23 @@ export default function HistoryScreen() {
   const load = useCallback(async () => {
     const id = ++requestId.current;
     const db = await getDb();
-    const query = { search: searchQuery, type, categoryId, from: bounds.start, to: bounds.end };
+    const query = { search: searchQuery, type, categoryId, accountId, from: bounds.start, to: bounds.end };
     const [list, sums] = await Promise.all([
       queryTransactions(db, { ...query, sort, direction, limit: shown }),
       queryTransactionTotals(db, query),
     ]);
     if (id === requestId.current) { setRows(list); setTotals(sums); }
-  }, [searchQuery, type, categoryId, bounds, shown, sort, direction]);
+  }, [searchQuery, type, categoryId, accountId, bounds, shown, sort, direction]);
 
   useEffect(() => { load(); }, [load, recent]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   // A new filter starts at the first page again.
-  useEffect(() => { setShown(PAGE); }, [search, type, categoryId, range]);
+  useEffect(() => { setShown(PAGE); }, [search, type, categoryId, accountId, range]);
 
   const category = categories.find((c) => c.id === categoryId);
+  const account = accounts.find((a) => a.id === accountId);
+  // An account removed while it was the filter would leave an empty list behind a chip that says "Any account".
+  useEffect(() => { if (accountId && !account) setAccountId(null); }, [accountId, account]);
   // A category deleted while it was the filter would leave an empty list behind a chip that says "Any category".
   useEffect(() => { if (categoryId && !category) setCategoryId(null); }, [categoryId, category]);
 
@@ -160,6 +169,7 @@ export default function HistoryScreen() {
         <Chip label={t.moneyOut} selected={type === 'expense'} onPress={() => changeType('expense')} />
         <Chip label={t.moneyIn} selected={type === 'income'} onPress={() => changeType('income')} />
         <Chip label={category ? `${category.icon ?? ''} ${categoryName(category, t)}`.trim() : t.anyCategory} selected={!!categoryId} onPress={() => (categoryId ? setCategoryId(null) : setShowCat(true))} />
+        {accounts.length > 0 ? <Chip label={account ? account.name : t.anyAccount} selected={!!accountId} onPress={() => (accountId ? setAccountId(null) : setShowAccount(true))} /> : null}
       </ChipRow>
       <ChipRow style={{ marginBottom: spacing.md }}>
         {sortChip('date', t.sortDate)}
@@ -184,6 +194,7 @@ export default function HistoryScreen() {
         keyboardDismissMode="on-drag"
       />
       <CategoryPicker visible={showCat} onClose={() => setShowCat(false)} onPick={(c) => setCategoryId(c.id)} kind={type ?? 'all'} selectedId={categoryId} categories={categories} />
+      <AccountPicker visible={showAccount} onClose={() => setShowAccount(false)} onPick={setAccountId} selectedId={accountId} accounts={accounts} none={t.anyAccount} />
     </View>
   );
 }

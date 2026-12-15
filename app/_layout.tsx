@@ -104,6 +104,7 @@ export default function RootLayout() {
           <Stack.Screen name="goal/[id]" options={{ title: t.goalTitle, presentation: 'modal', ...modalClose }} />
           <Stack.Screen name="recurring/index" options={{ title: t.repeatingEntries }} />
           <Stack.Screen name="trends" options={{ title: t.trendsTitle }} />
+          <Stack.Screen name="accounts" options={{ title: t.accounts }} />
           {/* Links from the app icon, the widget or a Shortcut: each redirects to Today. Inside the guard, so before the welcome pages are done they lead there instead. */}
           <Stack.Screen name="add" options={{ headerShown: false, animation: 'none' }} />
           <Stack.Screen name="speak" options={{ headerShown: false, animation: 'none' }} />

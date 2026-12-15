@@ -182,6 +182,29 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE goals ADD COLUMN starting_amount REAL;`,
   // v16: the goal a transfer was added to, so fixing or removing that entry moves the goal's progress with it.
   `ALTER TABLE transactions ADD COLUMN goal_id TEXT;`,
+  // v17: optional accounts (cash, a bank account, a card), the account an entry or a repeating rule belongs to,
+  // and money moved between accounts, which is neither income nor spending and so is kept out of `transactions`.
+  `
+  CREATE TABLE IF NOT EXISTS accounts (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    starting_balance REAL NOT NULL DEFAULT 0,
+    is_default INTEGER DEFAULT 0,
+    sort_order INTEGER DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS account_moves (
+    id TEXT PRIMARY KEY,
+    from_account TEXT NOT NULL,
+    to_account TEXT NOT NULL,
+    amount REAL NOT NULL,
+    occurred_at TEXT NOT NULL,
+    note TEXT,
+    created_at TEXT NOT NULL
+  );
+  ALTER TABLE transactions ADD COLUMN account_id TEXT;
+  ALTER TABLE recurring_rules ADD COLUMN account_id TEXT;
+  `,
 ];
 
 async function migrate(db: DB): Promise<void> {
@@ -217,7 +240,7 @@ async function seedDefaultCategories(db: DB): Promise<void> {
 export async function resetDatabase(db: DB): Promise<void> {
   await db.withTransactionAsync(async () => {
     // The trial dates and the unlock are not the person's data: erasing must not restart the free month.
-    await db.execAsync("DELETE FROM transactions; DELETE FROM recurring_rules; DELETE FROM goals; DELETE FROM keyword_mappings; DELETE FROM categories; DELETE FROM reminders; DELETE FROM imports; DELETE FROM debts; DELETE FROM carryovers; DELETE FROM app_state WHERE key NOT IN ('trial.firstSeen', 'trial.latestSeen', 'license.unlocked', 'trial.noticeSeen', 'backup.nudgeSeen', 'trial.profile', 'review.askedOn');");
+    await db.execAsync("DELETE FROM transactions; DELETE FROM recurring_rules; DELETE FROM goals; DELETE FROM keyword_mappings; DELETE FROM categories; DELETE FROM reminders; DELETE FROM imports; DELETE FROM debts; DELETE FROM carryovers; DELETE FROM accounts; DELETE FROM account_moves; DELETE FROM app_state WHERE key NOT IN ('trial.firstSeen', 'trial.latestSeen', 'license.unlocked', 'trial.noticeSeen', 'backup.nudgeSeen', 'trial.profile', 'review.askedOn');");
     await db.execAsync("UPDATE settings SET currency='USD', theme='system', last_backup_at=NULL, starting_balance=NULL, reminder_enabled=0, reminder_hour=20, smart_parse_enabled=0, language='system', app_lock=0, answer_mode='auto', budget_period='month', overall_limit=NULL, voice='plain', attitude='playful', voice_gender='female', accent='sage', onboarding_done=0 WHERE id=1");
   });
   // Nothing erased may linger in the write-ahead log or in pages the file still holds.
