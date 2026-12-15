@@ -59,7 +59,7 @@ Speech is turned into text by your phone's own recognizer. On devices that suppo
 OnlyBudget is for people who want awareness and control over their spending without handing bank credentials to a third party, and who find most budgeting apps either too complex or too automated to trust.
 
 ## Localizations
-en, es, fr, it, de, zh-Hans, ja, ko. Store copy above is the English source; translate per locale before submission.
+en, es, fr, it, de, zh-Hans, ja, ko. Store copy above is the English source. The translations are in `store/listings/<lang>.md` (es, fr, de, it, ja, ko, zh), checked against the stores' length limits by `node scripts/check-listings.mjs`, and should be read by a native speaker before submission.
 
 ## Keywords (App Store, 100 chars)
 budget,expense tracker,spending,voice,manual budget,offline,private,savings goal,no bank,money

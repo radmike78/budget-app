@@ -8,6 +8,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 export const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.mjs': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml', '.ttf': 'font/ttf' };
 /** Serves a web build with the COOP/COEP headers the SQLite worker needs. Returns { server, origin }. */
@@ -112,26 +113,84 @@ export const fullScenario = (base) => {
   };
 };
 
+/** The app's languages, as the files in `src/i18n/locales` are named. */
+export const APP_LANGUAGES = ['en', 'es', 'fr', 'de', 'it', 'ja', 'ko', 'zh'];
+const LOCALES_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/i18n/locales');
+
+/**
+ * The app's own strings in one language, so a script can click what the screen really says instead of
+ * English. Returns a lookup by key into the locale's `s` table: `t('next')`, `t('categoryNames.dining')`.
+ * The tables are TypeScript, so they are read as text rather than imported: that needs no flag and no
+ * loader on any Node, and the strings a script clicks are all plain one-line literals. A key that is
+ * missing, or is a function or a list, throws.
+ */
+export function localeStrings(lang) {
+  if (!APP_LANGUAGES.includes(lang)) throw new Error(`No locale "${lang}". The app's languages: ${APP_LANGUAGES.join(', ')}.`);
+  const file = path.join(LOCALES_DIR, `${lang}.ts`);
+  const source = fs.readFileSync(file, 'utf8');
+  return (key) => {
+    const value = readLocaleString(source, key);
+    if (typeof value !== 'string') throw new Error(`${path.basename(file)} has no plain string "${key}".`);
+    return value;
+  };
+}
+
+/** `key: 'text'` read from a locale file's text. A dotted key walks into the nested `{ … }` first. */
+function readLocaleString(source, key) {
+  const parts = key.split('.');
+  const word = (k) => `(?<![\\w.'"])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:\\s*`;
+  let from = source.indexOf('\n  s: {');
+  if (from < 0) return undefined;
+  for (const part of parts.slice(0, -1)) {
+    const m = new RegExp(`${word(part)}\\{`, 'u').exec(source.slice(from));
+    if (!m) return undefined;
+    from += m.index + m[0].length;
+  }
+  const m = new RegExp(`${word(parts[parts.length - 1])}(['"])((?:\\\\.|(?!\\1)[^\\\\\\n])*)\\1`, 'u').exec(source.slice(from));
+  return m ? m[2].replace(/\\(.)/g, (_all, c) => (c === 'n' ? '\n' : c)) : undefined;
+}
+
+/**
+ * What `restoreScenario` clicks, in one language: pass the result as its `strings`. Onboarding has its
+ * two voice pages in English only; in every other language the last page's button finishes it (on the
+ * web build that button reads `done`).
+ */
+export function restoreStrings(lang) {
+  const t = localeStrings(lang);
+  return {
+    next: t('next'), fullBackup: t('fullBackup'), restoreButton: t('restoreButton'),
+    ...(lang === 'en' ? { start: t('start'), noVoice: t('onboardVoiceNo') } : { finish: t('done') }),
+  };
+}
+
 /**
  * Runs onboarding without a voice (unless `onboarded`), exports the app's own empty backup, layers the
- * scenario on top and restores it, so the session has exactly what a real history produces.
+ * scenario on top and restores it, so the session has exactly what a real history produces. The app is
+ * taken to be in English unless `strings` (from `restoreStrings`) says what the buttons read.
  */
-export async function restoreScenario(page, { origin, out, name, transform = seed, onboarded = false }) {
+export async function restoreScenario(page, { origin, out, name, transform = seed, onboarded = false, strings = null }) {
   const goto = async (route) => { await page.goto(origin + route, { waitUntil: 'load' }); await page.waitForTimeout(900); };
   const text = (t) => page.getByText(t, { exact: true }).first();
   const button = (n) => page.getByRole('button', { name: n }).first();
   if (!onboarded) {
     await goto('/');
     await page.getByText(APP_NAME).first().waitFor({ timeout: 30000 });
-    await text('Next').click(); await text('Next').click(); await text('Start').click(); await page.waitForTimeout(400);
-    await page.getByText('No thanks', { exact: false }).first().click(); await page.waitForTimeout(600);
+    if (!strings) {
+      await text('Next').click(); await text('Next').click(); await text('Start').click(); await page.waitForTimeout(400);
+      await page.getByText('No thanks', { exact: false }).first().click(); await page.waitForTimeout(600);
+    } else {
+      await text(strings.next).click(); await text(strings.next).click();
+      if (strings.finish) await text(strings.finish).click();
+      else { await text(strings.start).click(); await page.waitForTimeout(400); await text(strings.noVoice).click(); }
+      await page.waitForTimeout(600);
+    }
   }
   await goto('/settings/backup');
-  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), button(/Full backup/).click()]);
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), button(strings ? strings.fullBackup : /Full backup/).click()]);
   const file = path.join(out, `${name}-seed.json`);
   await download.saveAs(file);
   fs.writeFileSync(file, JSON.stringify(transform(JSON.parse(fs.readFileSync(file, 'utf8')))));
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 10000 }), button(/Restore from a backup file/).click()]);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 10000 }), button(strings ? strings.restoreButton : /Restore from a backup file/).click()]);
   await chooser.setFiles(file);
   await page.waitForTimeout(2500);
 }
