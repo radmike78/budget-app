@@ -182,7 +182,8 @@ export function ConfirmationCard({ result, onDone, onCancel }: { result: ParseRe
         <Text variant="heading">{title}</Text>
         <Pressable onPress={onCancel} accessibilityRole="button" accessibilityLabel={t.cancel} hitSlop={12} style={{ minHeight: 44, justifyContent: 'center' }}><Text variant="muted">{t.cancel}</Text></Pressable>
       </Row>
-      <Text variant="small" style={{ marginBottom: spacing.md }} numberOfLines={2}>"{result.raw}"</Text>
+      {/* A card filled from a receipt or from a one-tap entry has no words to quote. */}
+      {result.raw ? <Text variant="small" style={{ marginBottom: spacing.md }} numberOfLines={2}>"{result.raw}"</Text> : <View style={{ height: spacing.sm }} />}
 
       {result.hints.length > 0 ? (
         <View style={[styles.hint, { backgroundColor: colors.accentSoft }]}>

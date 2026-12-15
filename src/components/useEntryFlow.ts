@@ -20,6 +20,7 @@ import { CURRENCIES } from '@/lib/money';
 import { answerAfford, answerQuestion, answerRemaining, answerTop, compareRanges, periodRange, answerBiggest, findGoalByWords, totalOwed, selectRules, dueWithin, rulesSummary, savedTotal, averageOf, countOf } from '@/lib/questions';
 import { compareWeeks } from '@/lib/recap';
 import { totalBalance } from '@/lib/accounts';
+import { receiptEntry } from '@/receipts/receiptEntry';
 import { speak } from '@/lib/speak';
 import { greeting } from '@/lib/personas';
 import type { EntrySource } from './EntryBar';
@@ -393,6 +394,18 @@ export function useEntryFlow() {
   }, [t]);
 
   const submitInner = useCallback(async (raw: string, source: EntrySource = 'typed') => {
+    // A receipt's text (the keyboard's Scan Text, or a paste) is read as a receipt, not as a sentence: one card
+    // with its total, shop and day. It adds an entry, so after the free month it meets the same card as any other.
+    const receipt = source === 'typed' ? receiptEntry(raw, parseNow('').ctx) : null;
+    if (receipt) {
+      setLastSource(source);
+      setAnswer(null);
+      setPendingMany(null);
+      if (useAppStore.getState().license?.state === 'ended') { setPending(null); setBlocked(true); return; }
+      setBlocked(false);
+      setPending(receipt);
+      return;
+    }
     const text = cleanEntry(raw);
     if (!text) return;
     setLastSource(source);

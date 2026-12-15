@@ -34,6 +34,7 @@ OnlyBudget trouve le montant, s’il s’agit d’une entrée ou d’une sortie,
 - Un budget par mois civil ou d’une paie à la suivante, avec un montant « à dépenser jusqu’à la paie » qui met les factures de côté
 - L’import de relevés : un PDF ou un CSV de votre banque ou de votre carte, lu sur votre téléphone, chaque ligne montrée avant tout enregistrement
 - Des comptes facultatifs que vous nommez vous-même (espèces, compte courant, une carte), chacun avec son solde : « déjeuner 12 en espèces », « quel est mon solde ? ». Jamais reliés à une banque
+- Les tickets sans rien taper : scannez le texte avec le clavier de votre téléphone ou collez-le, et l’app repère le total, le magasin et la date
 - Des rappels que vous réglez vous-même. L’app ne vous envoie jamais de notification de son propre chef
 - Un historique où chercher, par catégorie, date et type
 - Le verrouillage de l’app par Face ID, Touch ID ou votre code

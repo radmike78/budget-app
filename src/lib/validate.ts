@@ -14,6 +14,8 @@ import { MAX_ACCOUNTS, MAX_ACCOUNT_MOVES, MAX_ACCOUNT_NAME } from './accounts';
 
 /** A spoken entry is a sentence or two; anything longer is not an entry. */
 export const MAX_ENTRY_LENGTH = 400;
+/** A receipt's text put into the entry bar (the keyboard's Scan Text, or a paste) may run this long; it is read, never stored. */
+export const MAX_RECEIPT_LENGTH = 4000;
 export const MAX_TEXT_FIELD = 200;
 export const MAX_NOTE_LENGTH = 500;
 export const MAX_ROWS = 200_000;
@@ -56,6 +58,12 @@ const MAX_APR = 1000;
 export function cleanText(input: unknown, max = MAX_TEXT_FIELD): string {
   if (typeof input !== 'string') return '';
   return input.replace(CONTROL_CHARS, '').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+/** A receipt's text: cleaned like an entry, with the longer cap. Only its total, shop and day are ever kept. */
+export function cleanReceipt(input: unknown): string {
+  if (typeof input !== 'string') return '';
+  return input.replace(CONTROL_CHARS, '').trim().slice(0, MAX_RECEIPT_LENGTH);
 }
 
 /** Same for a typed or spoken entry: newlines are kept (they separate sentences). */

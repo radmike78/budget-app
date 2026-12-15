@@ -1,7 +1,7 @@
 import { useAppStore } from '@/store/useAppStore';
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { MAX_ENTRY_LENGTH } from '@/lib/validate';
+import { MAX_RECEIPT_LENGTH } from '@/lib/validate';
 import * as Haptics from 'expo-haptics';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { radius, spacing, useTheme } from '@/theme';
@@ -84,7 +84,8 @@ export const EntryBar = forwardRef<EntryBarHandle, { onSubmit: (text: string, so
           placeholder={voice.listening ? t.listening : t.entryPlaceholder}
           placeholderTextColor={colors.faint}
           accessibilityLabel={t.entryText}
-          maxLength={MAX_ENTRY_LENGTH}
+          // Room for a receipt's text from the keyboard's Scan Text or a paste; a sentence is still cut at the entry length when read.
+          maxLength={MAX_RECEIPT_LENGTH}
           style={[styles.input, { color: colors.text, fontSize: 18 * scale }]}
         />
         {text.trim().length > 0 && !voice.listening ? (
