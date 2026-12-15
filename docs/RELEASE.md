@@ -230,7 +230,11 @@ first). Do it before the first upload, for the reasons in the next item.
 
 **The listing copy** is drafted in `store/listing.md`, including the answers for
 Apple's privacy nutrition label and Play's data-safety form, and notes for the
-reviewer. The copy is English; translate per locale before submission.
+reviewer. The copy is English. The seven translations are in
+`store/listings/<lang>.md`, held to the stores' length limits by
+`npm run check:listings`; have a native speaker read each one before it goes
+in. `node scripts/store-shots.mjs dist out/store --lang es` (or fr, de, it, ja,
+ko, zh) draws the screenshots for that language, in that market's currency.
 
 ## 4. Known, and deliberate
 
