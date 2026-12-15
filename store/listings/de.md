@@ -34,6 +34,7 @@ OnlyBudget erkennt den Betrag, ob Geld rein- oder rausgeht, die Kategorie und da
 - Budget nach Kalendermonat oder von Zahltag zu Zahltag, mit einer Zahl „zum Ausgeben bis zum Zahltag“, die die Rechnungen zurückhält
 - Kontoauszug importieren: ein PDF oder eine CSV von deiner Bank oder Karte, auf deinem Telefon gelesen, jede Zeile sichtbar, bevor etwas gespeichert wird
 - Optionale Konten, die du selbst benennst (Bargeld, Girokonto, eine Karte), jedes mit eigenem Stand: „Mittagessen 12 vom Girokonto“, „wie ist mein Kontostand?“. Nie mit einer Bank verbunden
+- Kassenbons ohne Tippen: Text mit der Tastatur deines Telefons scannen oder einfügen, und die App findet Summe, Geschäft und Datum
 - Erinnerungen, die du selbst anlegst. Von sich aus benachrichtigt dich die App nie
 - Durchsuchbarer Verlauf, nach Kategorie, Datum und Art
 - App-Sperre mit Face ID, Touch ID oder deinem Code

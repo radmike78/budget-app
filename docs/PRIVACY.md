@@ -33,6 +33,10 @@ you name yourself and what you say is in them; records of statements you
 imported; and your settings. An account here is only a name and a number you
 typed: the app never connects to a bank.
 
+If you put a receipt's text into the app (with your keyboard's text scanner, or
+by pasting it), the app keeps the total, the shop's name and the date as an
+entry and discards the rest. The app itself never uses the camera.
+
 On iOS and Android this storage is private to the app and is covered by the
 device's own encryption. On iOS the files are locked whenever the device is
 locked with a passcode. On the web version it is stored in your browser, under

@@ -553,7 +553,7 @@ function repeatFrequency(phrase: string, pack: LanguagePack): Frequency | null {
   return null;
 }
 
-function baseResult(raw: string, today: string): ParseResult {
+export function baseResult(raw: string, today: string): ParseResult {
   return {
     kind: 'unknown', raw, amount: null, type: 'expense', typeConfidence: 0, categoryId: null, categoryConfidence: 0,
     note: null, occurredAt: today, dateExplicit: false, goalName: null, goalKind: 'saving', targetDate: null, goalId: null,

@@ -34,6 +34,7 @@ OnlyBudget saca el importe, si el dinero entra o sale, la categoría y la fecha,
 - Presupuesta por mes natural o de un día de cobro al siguiente, con una cifra «para gastar hasta el día de cobro» que deja aparte las facturas
 - Importar extractos: un PDF o un CSV de tu banco o de tu tarjeta, leído en tu teléfono, con cada línea a la vista antes de guardar nada
 - Cuentas opcionales que nombras tú (efectivo, cuenta corriente, una tarjeta), cada una con su saldo: «almuerzo 12 con efectivo», «¿cuál es mi saldo?». Nunca vinculadas a un banco
+- Tickets sin teclear: escanea el texto con el teclado de tu teléfono o pégalo, y la app saca el total, la tienda y la fecha
 - Recordatorios que pones tú. La app nunca te avisa por su cuenta
 - Historial con búsqueda, por categoría, fecha y tipo
 - Bloqueo de la app con Face ID, Touch ID o tu código

@@ -34,6 +34,7 @@ OnlyBudget ricava l’importo, se sono soldi in entrata o in uscita, la categori
 - Budget per mese di calendario o da una paga all’altra, con una cifra «da spendere fino allo stipendio» che tiene da parte le bollette
 - Importazione degli estratti conto: un PDF o un CSV della tua banca o della tua carta, letto sul telefono, con ogni riga mostrata prima di salvare qualsiasi cosa
 - Conti facoltativi a cui dai tu il nome (contanti, conto corrente, una carta), ognuno con il suo saldo: «pranzo 12 in contanti», «qual è il mio saldo?». Mai collegati a una banca
+- Scontrini senza scrivere: scansiona il testo con la tastiera del telefono o incollalo, e l’app trova il totale, il negozio e la data
 - Promemoria che imposti tu. L’app non ti manda mai notifiche di sua iniziativa
 - Storico in cui cercare, per categoria, data e tipo
 - Blocco dell’app con Face ID, Touch ID o il tuo codice
