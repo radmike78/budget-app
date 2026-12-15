@@ -673,6 +673,7 @@ export const en = {
       ['Locking the app', 'Settings → Lock the app asks for Face ID, a fingerprint or your passcode each time OnlyBudget opens. The phone needs a lock of its own set up first.'],
       ['Erasing everything', 'Settings → Erase everything removes every entry, goal, reminder and debt from this phone and starts the app over. It cannot be undone, so export a backup first if you want a copy.'],
       ['The free month and the purchase', 'The whole app is free for 30 days from the day you first opened it. After that, what you entered stays readable, askable and exportable; adding new things needs a one-time purchase under Settings → Your purchase. No subscription. On a new phone, tap Restore purchase there.'],
+      ['From the home screen', 'On Android, press and hold the app icon for Speak and Type, or add the Quick entry widget to your home screen: each opens OnlyBudget ready for an entry. On iPhone, the Shortcuts app can do the same: add an action that opens the URL {scheme}://speak (or {scheme}://add), name the shortcut, and say that name to Siri. If the app lock is on, it still asks first.'],
     ] as [string, string][],
     commitments: [
       ['No bank linking. Ever.', 'OnlyBudget never asks for bank credentials and never will, not as a feature and not as an upsell. You tell it what happened.'],

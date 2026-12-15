@@ -648,6 +648,7 @@ export const it: LocaleDef = {
       ['Bloccare l’app', 'Impostazioni → Blocca l’app chiede Face ID, l’impronta o il codice ogni volta che si apre OnlyBudget. Il telefono deve avere prima un proprio blocco.'],
       ['Cancellare tutto', 'Impostazioni → Cancella tutto toglie dal telefono tutte le voci, gli obiettivi, i promemoria e i debiti, e l’app ricomincia da capo. Non si può annullare: esporta prima un backup se vuoi tenerne una copia.'],
       ['Il mese gratuito e l’acquisto', 'Tutta l’app è gratuita per 30 giorni dal giorno in cui l’hai aperta. Poi ciò che hai inserito resta leggibile, consultabile ed esportabile; aggiungere cose nuove richiede un acquisto unico in Impostazioni → Il tuo acquisto. Nessun abbonamento. Su un telefono nuovo, tocca lì Ripristina acquisto.'],
+      ['Dalla schermata Home', 'Su Android, tieni premuta l’icona dell’app per Parla e Scrivi, oppure aggiungi il widget Voce rapida alla schermata Home: ciascuno apre OnlyBudget pronto per una voce. Su iPhone l’app Comandi Rapidi fa lo stesso: aggiungi un’azione che apre l’URL {scheme}://speak (o {scheme}://add), dai un nome al comando e dillo a Siri. Se il blocco dell’app è attivo, chiede comunque prima.'],
     ] as [string, string][],
     commitments: [
       ['Nessuna banca collegata. Mai.', 'OnlyBudget non chiede mai le credenziali bancarie e non lo farà mai, né come funzione né come extra a pagamento. Sei tu a raccontare cos’è successo.'],

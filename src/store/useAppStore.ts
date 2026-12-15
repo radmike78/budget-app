@@ -143,6 +143,8 @@ interface AppState {
   /** Puts that copy back and runs the update on it again; everything entered since is gone. */
   restoreSnapshot: () => Promise<void>;
   deleteSnapshot: () => Promise<void>;
+  /** The app lock's cover is up (locked, or in the app switcher): nothing may act for the person until it lifts. */
+  appLocked: boolean;
   /** The automatic backup (Android: a copy kept where the phone's own backup carries it). */
   phoneBackup: PhoneBackupState;
   refreshPhoneBackup: () => Promise<void>;
@@ -291,6 +293,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   trialNoticeDismissed: false,
   backupNudgeDismissedOn: null,
   snapshot: null,
+  appLocked: false,
   phoneBackup: { supported: phoneBackupSupported, enabled: false, writtenAt: null, found: null, offer: false },
 
   // A start that hung (the database never opened) is forgotten so Try again starts from the beginning.

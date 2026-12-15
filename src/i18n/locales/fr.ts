@@ -648,6 +648,7 @@ export const fr: LocaleDef = {
       ['Verrouiller l’app', 'Réglages → Verrouiller l’app demande Face ID, l’empreinte ou le code à chaque ouverture d’OnlyBudget. Le téléphone doit d’abord avoir son propre verrouillage.'],
       ['Tout effacer', 'Réglages → Tout effacer retire du téléphone toutes les opérations, objectifs, rappels et dettes, et l’app repart de zéro. C’est définitif : exportez d’abord une sauvegarde si vous voulez en garder une copie.'],
       ['Le mois gratuit et l’achat', 'Toute l’app est gratuite pendant 30 jours à partir du jour où vous l’avez ouverte. Ensuite, ce que vous avez saisi reste lisible, interrogeable et exportable ; ajouter de nouvelles choses demande un achat unique sous Réglages → Votre achat. Pas d’abonnement. Sur un nouveau téléphone, touchez Restaurer l’achat au même endroit.'],
+      ['Depuis l’écran d’accueil', 'Sur Android, maintenez l’icône de l’app pour Parler et Écrire, ou ajoutez le widget Saisie rapide à votre écran d’accueil : chacun ouvre OnlyBudget prêt pour une opération. Sur iPhone, l’app Raccourcis fait de même : ajoutez une action qui ouvre l’URL {scheme}://speak (ou {scheme}://add), nommez le raccourci et dites ce nom à Siri. Si le verrouillage de l’app est activé, il demande toujours d’abord.'],
     ] as [string, string][],
     commitments: [
       ['Pas de banque liée. Jamais.', 'OnlyBudget ne demande jamais vos identifiants bancaires et ne le fera jamais, ni comme fonctionnalité ni comme option payante. C’est vous qui racontez ce qui s’est passé.'],

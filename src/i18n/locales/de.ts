@@ -648,6 +648,7 @@ export const de: LocaleDef = {
       ['App sperren', 'Einstellungen → App sperren fragt bei jedem Öffnen von OnlyBudget nach Face ID, Fingerabdruck oder Code. Dafür muss das Telefon selbst eine Sperre eingerichtet haben.'],
       ['Alles löschen', 'Einstellungen → Alles löschen entfernt alle Einträge, Ziele, Erinnerungen und Schulden von diesem Telefon, und die App beginnt von vorn. Das lässt sich nicht rückgängig machen; exportiere vorher ein Backup, wenn du eine Kopie behalten willst.'],
       ['Der kostenlose Monat und der Kauf', 'Die ganze App ist 30 Tage ab dem ersten Öffnen kostenlos. Danach bleibt alles Eingetragene lesbar, abfragbar und exportierbar; Neues hinzuzufügen braucht den einmaligen Kauf unter Einstellungen → Dein Kauf. Kein Abo. Auf einem neuen Telefon dort auf Kauf wiederherstellen tippen.'],
+      ['Vom Startbildschirm', 'Auf Android hältst du das App-Symbol gedrückt für Sprechen und Tippen, oder du legst das Widget Schnell eintragen auf den Startbildschirm: Beides öffnet OnlyBudget bereit für einen Eintrag. Auf dem iPhone kann die App Kurzbefehle dasselbe: Füge eine Aktion hinzu, die die URL {scheme}://speak (oder {scheme}://add) öffnet, gib dem Kurzbefehl einen Namen und sag ihn zu Siri. Ist die App-Sperre an, fragt sie weiterhin zuerst.'],
     ] as [string, string][],
     commitments: [
       ['Keine Bankverbindung. Nie.', 'OnlyBudget fragt nie nach Bankzugangsdaten und wird es nie tun, weder als Funktion noch als Zusatzkauf. Du erzählst, was passiert ist.'],

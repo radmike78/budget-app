@@ -11,6 +11,7 @@ import { llmParse } from '@/parser/llmFallback';
 import { categoryName, resolveLanguage, useDateFormat, useMoney, useT } from '@/i18n';
 import { HINT } from '@/parser';
 import { cleanEntry, stripCardNumbers } from '@/lib/validate';
+import { mayRunFromLink } from '@/lib/entryLinks';
 import { notify } from '@/lib/dialogs';
 import { getDb } from '@/db/database';
 import { getTransaction, latestSavedTransaction, queryTransactions, recentlySavedTransactions } from '@/db/repositories';
@@ -370,19 +371,23 @@ export function useEntryFlow() {
     });
   }, []);
 
+  /** Everything the parser is told about the phone right now. */
+  const parseNow = useCallback((text: string) => {
+    const { categories, goals, keywordMap, settings, rules } = useAppStore.getState();
+    const now = new Date();
+    const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const language = resolveLanguage(settings?.language);
+    const catLabel = (id: string | null) => (id ? categoryName(categories.find((c) => c.id === id) ?? ({ id, name: id } as never), t) : '');
+    const ruleNames = rules.map((r) => (r.note || catLabel(r.categoryId)).toLowerCase().trim()).filter(Boolean);
+    const ctx = { categories, goals, keywordMap, today: today(), nowTime, language, categoryLabels: t.categoryNames, currency: settings?.currency, ruleNames };
+    return { entries: parseEntries(stripCardNumbers(text), ctx), ctx, categories, goals, settings, language, catLabel };
+  }, [t]);
+
   const submitInner = useCallback(async (raw: string, source: EntrySource = 'typed') => {
     const text = cleanEntry(raw);
     if (!text) return;
     setLastSource(source);
-    const { categories, goals, keywordMap, settings } = useAppStore.getState();
-    const now = new Date();
-    const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    const language = resolveLanguage(settings?.language);
-    const { rules } = useAppStore.getState();
-    const catLabel = (id: string | null) => (id ? categoryName(categories.find((c) => c.id === id) ?? ({ id, name: id } as never), t) : '');
-    const ruleNames = rules.map((r) => (r.note || catLabel(r.categoryId)).toLowerCase().trim()).filter(Boolean);
-    const ctx = { categories, goals, keywordMap, today: today(), nowTime, language, categoryLabels: t.categoryNames, currency: settings?.currency, ruleNames };
-    const entries = parseEntries(stripCardNumbers(text), ctx);
+    const { entries, ctx, categories, goals, settings, language, catLabel } = parseNow(text);
     setBlocked(false);
     if (entries.length === 1 && entries[0].kind === 'correction' && entries[0].correction) {
       await applyCorrection(entries[0], source, language);
@@ -521,7 +526,7 @@ export function useEntryFlow() {
     if (result.kind === 'unknown') result = { ...result, kind: 'transaction' };
     setPendingMany(null);
     setPending(result);
-  }, [answerFor, applyCorrection, t, prefill]);
+  }, [answerFor, applyCorrection, t, prefill, parseNow]);
 
   // The typed text is already gone from the bar, so a failure has to say so instead of vanishing.
   const submit = useCallback(async (raw: string, source: EntrySource = 'typed') => {
@@ -533,9 +538,22 @@ export function useEntryFlow() {
     }
   }, [submitInner, t]);
 
+  /**
+   * Words that came in through a link, not from the person's own hand or voice. They are submitted only when the
+   * result ends on a card to confirm, or is a question; anything that would act at once is not run. Answers
+   * whether the words were submitted, so the caller can leave them in the bar instead.
+   */
+  const submitFromLink = useCallback(async (raw: string): Promise<boolean> => {
+    const text = cleanEntry(raw);
+    if (!text) return false;
+    if (!mayRunFromLink(parseNow(text).entries.map((e) => e.kind))) return false;
+    await submit(text, 'typed');
+    return true;
+  }, [parseNow, submit]);
+
   const dismiss = useCallback(() => { setPending(null); setPendingMany(null); setBlocked(false); }, []);
 
   const dismissAnswer = useCallback(() => setAnswer(null), []);
 
-  return { pending, pendingMany, answer, busy, blocked, submit, prefill, dismiss, dismissAnswer, lastSource };
+  return { pending, pendingMany, answer, busy, blocked, submit, submitFromLink, prefill, dismiss, dismissAnswer, lastSource };
 }

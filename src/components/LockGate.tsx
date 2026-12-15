@@ -89,6 +89,8 @@ export function LockGate({ children }: { children: React.ReactNode }) {
   }, [enabled]);
 
   const show = enabled && (locked || covered);
+  // Told to the store too: a link that opened the app waits for the lock before it does anything.
+  useEffect(() => { useAppStore.setState({ appLocked: show }); }, [show]);
   const cover = (
     <View style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: colors.bg }]} accessibilityViewIsModal>
       <Text variant="heading">{t.lockedTitle}</Text>
