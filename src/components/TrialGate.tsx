@@ -62,7 +62,9 @@ export function BackupNotice() {
   const entries = useAppStore((s) => s.recent.length);
   const dismissedOn = useAppStore((s) => s.backupNudgeDismissedOn);
   const dismiss = useAppStore((s) => s.dismissBackupNudge);
-  if (!settings) return null;
+  // With the automatic backup on, a copy is kept current without anyone being asked.
+  const automatic = useAppStore((s) => s.phoneBackup.enabled);
+  if (!settings || automatic) return null;
   // `recent` holds the latest ten entries, so ten of them means at least that many exist.
   const why = needsBackupNudge({ lastBackupAt: settings.lastBackupAt, entries, dismissedOn, today: today() });
   if (!why) return null;

@@ -35,6 +35,7 @@ export default function SettingsScreen() {
   const updateSettings = useAppStore((s) => s.updateSettings);
   const resetAll = useAppStore((s) => s.resetAll);
   const snapshot = useAppStore((s) => s.snapshot);
+  const phoneBackupOn = useAppStore((s) => s.phoneBackup.enabled);
   const restoreSnapshot = useAppStore((s) => s.restoreSnapshot);
   const deleteSnapshot = useAppStore((s) => s.deleteSnapshot);
   const [restoringSnapshot, setRestoringSnapshot] = useState(false);
@@ -125,7 +126,7 @@ export default function SettingsScreen() {
     <Screen>
       <SectionTitle>{t.yourData}</SectionTitle>
       {/* The date is on the row itself: a local-first app's one real risk is a phone lost with no copy made. */}
-      <ListItem title={t.backupExport} subtitle={`${t.backupExportSub} ${settings.lastBackupAt ? t.lastBackupShort(friendlyDate(localDay(settings.lastBackupAt), today(), fmt)) : t.noBackupYetShort}`} onPress={() => router.push('/settings/backup')} />
+      <ListItem title={t.backupExport} subtitle={`${t.backupExportSub} ${phoneBackupOn ? t.phoneBackupOnShort : settings.lastBackupAt ? t.lastBackupShort(friendlyDate(localDay(settings.lastBackupAt), today(), fmt)) : t.noBackupYetShort}`} onPress={() => router.push('/settings/backup')} />
       {snapshot && Platform.OS !== 'web' ? (
         <Card style={{ marginBottom: spacing.sm }}>
           <Text variant="label" style={{ marginBottom: spacing.xs }}>{t.snapshotTitle}</Text>

@@ -1,11 +1,11 @@
 import React, { useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, Switch, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { getDb } from '@/db/database';
 import { allTransactions } from '@/db/repositories';
 import { useAppStore } from '@/store/useAppStore';
 import { spacing, useTheme } from '@/theme';
-import { localDay, longDate, nowIso, today } from '@/lib/dates';
+import { friendlyDate, localDay, longDate, nowIso, today } from '@/lib/dates';
 import { buildBackup, summaryText, transactionsToCsv } from '@/lib/export';
 import { BackupValidationError, MAX_BACKUP_BYTES, MIN_PASSPHRASE_LENGTH, validateBackup } from '@/lib/validate';
 import { decryptBackup, encryptBackup, isEncryptedBackupFile } from '@/lib/backupCrypto';
@@ -13,7 +13,7 @@ import { pickTextFile, shareTextFile, timestampForFilename } from '@/lib/files';
 import { categoryName, useLocale, useDateFormat, useT } from '@/i18n';
 import { confirmDialog } from '@/lib/dialogs';
 import { Sheet } from '@/components/pickers';
-import { Button, Card, Field, Screen, SectionTitle, Text } from '@/components/ui';
+import { Button, Card, Field, Row, Screen, SectionTitle, Text } from '@/components/ui';
 
 export default function Backup() {
   const { colors } = useTheme();
@@ -33,6 +33,9 @@ export default function Backup() {
   const restoreAll = useAppStore((s) => s.restoreAll);
   const mergeRestore = useAppStore((s) => s.mergeRestore);
   const lifetime = useAppStore((s) => s.lifetime);
+  const phoneBackup = useAppStore((s) => s.phoneBackup);
+  const setPhoneBackup = useAppStore((s) => s.setPhoneBackup);
+  const restorePhoneBackup = useAppStore((s) => s.restorePhoneBackup);
   const [askRestore, setAskRestore] = useState<{ tx: number; goals: number } | null>(null);
   const chooseRestore = useRef<((choice: 'add' | 'replace' | null) => void) | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -177,9 +180,55 @@ export default function Backup() {
     return applyRestore(parseFile(json));
   });
 
+  const when = (iso: string) => friendlyDate(localDay(iso), today(), fmt);
+  // The automatic copy counts as a backup: the line at the top names whichever is newer.
+  const automatic = phoneBackup.enabled ? phoneBackup.writtenAt : null;
+  const lastCopy = settings.lastBackupAt && automatic ? (settings.lastBackupAt > automatic ? settings.lastBackupAt : automatic) : settings.lastBackupAt ?? automatic;
+  const togglePhoneBackup = (on: boolean) => run('phone', async () => {
+    // A copy that came back with the phone and was never used would be written over.
+    if (on && phoneBackup.found) {
+      const ok = await confirmDialog(t.phoneBackupReplaceQ, t.phoneBackupReplaceBody(when(phoneBackup.found.writtenAt)), { confirmText: t.phoneBackupSwitch, cancelText: t.cancel, destructive: true });
+      if (!ok) return '';
+    }
+    await setPhoneBackup(on);
+    return '';
+  });
+  const bringBack = () => run('phoneRestore', async () => {
+    const found = phoneBackup.found;
+    if (!found) return '';
+    const empty = lifetime.income === 0 && lifetime.expenses === 0 && goals.length === 0;
+    // With entries already here, bringing the copy back replaces them: the person is asked first.
+    if (!empty && !(await confirmDialog(t.replaceEverythingQ, t.replaceEverythingBody(found.entries, found.goals), { confirmText: t.restore, cancelText: t.cancel, destructive: true }))) return t.cancelled;
+    try {
+      return t.phoneBackupRestored(await restorePhoneBackup());
+    } catch {
+      throw new Error(t.phoneBackupUnreadable);
+    }
+  });
+
   return (
     <Screen>
-      <Text variant="muted" style={{ marginTop: spacing.sm }}>{t.backupIntro(settings.lastBackupAt ? longDate(localDay(settings.lastBackupAt), today(), fmt) : null)}</Text>
+      <Text variant="muted" style={{ marginTop: spacing.sm }}>{t.backupIntro(lastCopy ? longDate(localDay(lastCopy), today(), fmt) : null)}</Text>
+
+      {phoneBackup.supported || Platform.OS === 'ios' ? <SectionTitle>{t.autoBackupSection}</SectionTitle> : null}
+      {phoneBackup.supported ? (
+        <Card style={{ gap: spacing.sm }}>
+          <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: spacing.md }}>
+            <Text variant="body" style={{ flex: 1 }}>{t.phoneBackupSwitch}</Text>
+            <Switch accessibilityLabel={t.phoneBackupSwitch} value={phoneBackup.enabled} disabled={busy === 'phone'} onValueChange={togglePhoneBackup} trackColor={{ true: colors.accent }} />
+          </Row>
+          <Text variant="small">{t.phoneBackupBody}</Text>
+          {phoneBackup.enabled ? <Text variant="small">{phoneBackup.writtenAt ? t.phoneBackupLast(when(phoneBackup.writtenAt)) : t.phoneBackupNone}</Text> : null}
+          {phoneBackup.found ? (
+            <>
+              <Text variant="body">{t.phoneBackupFound(when(phoneBackup.found.writtenAt), phoneBackup.found.entries)}</Text>
+              <Button tone="secondary" title={t.phoneBackupBringBack} onPress={bringBack} loading={busy === 'phoneRestore'} />
+            </>
+          ) : null}
+        </Card>
+      ) : Platform.OS === 'ios' ? (
+        <Card><Text variant="small">{t.phoneBackupIos}</Text></Card>
+      ) : null}
 
       <SectionTitle>{t.exportSection}</SectionTitle>
       <Card style={{ gap: spacing.sm }}>

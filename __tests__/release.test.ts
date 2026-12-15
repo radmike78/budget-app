@@ -67,6 +67,11 @@ describe('release switches', () => {
     expect(read('docs/PRIVACY.md')).toMatch(/switched off in the code\s+for this release/);
     expect(read('docs/PRIVACY.md')).not.toMatch(/api\.anthropic\.com/);
   });
+  it('no build profile turns on the browser preview of the phone backup', () => {
+    expect(read('eas.json')).not.toContain('EXPO_PUBLIC_PREVIEW_PHONE_BACKUP');
+    expect(read('package.json')).not.toContain('EXPO_PUBLIC_PREVIEW_PHONE_BACKUP');
+    expect(read('Containerfile')).not.toContain('EXPO_PUBLIC_PREVIEW_PHONE_BACKUP');
+  });
   it('the usage strings in assets/locales are scoped to iOS, so Android lint never sees a translation with no default', () => {
     // Expo writes every top-level key of these files into Android's values-b+<lang>/strings.xml as well; the iOS
     // Info.plist keys there have no default value, and the release build's fatal lint check (ExtraTranslation) fails.

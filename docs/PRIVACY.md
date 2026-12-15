@@ -36,12 +36,24 @@ device's own encryption. On iOS the files are locked whenever the device is
 locked with a passcode. On the web version it is stored in your browser, under
 the origin the app is served from.
 
-OnlyBudget never makes a copy of this data anywhere else; you make one yourself
-by exporting it (see **Backups and exports**). On Android the app is left out
-of Google's automatic backup and of transfers to a new phone. On iOS, a backup
-of the whole iPhone that you make to iCloud or to a computer includes the data
-of the apps on it, OnlyBudget's too, as for any app; that backup is yours and
-Apple's terms cover it, and OnlyBudget cannot read or reach it.
+OnlyBudget never sends this data to us or to anyone; there is nowhere of ours
+to send it. A copy exists elsewhere only when you make one by exporting it, or
+when your phone's own backup carries one (see **Backups and exports**):
+
+- **On Android** the app's data is left out of Google's backup and of transfers
+  to a new phone, unless you turn on **Automatic backup** in the app. With it
+  on, OnlyBudget keeps one copy of your data in a place Android's backup is
+  allowed to carry, and nothing else of the app's. Android saves that copy to
+  your own Google account, encrypted with your screen lock so that Google
+  cannot read it (the app refuses to be backed up at all on a phone that cannot
+  encrypt its backup this way), or moves it straight to a new phone. Turning
+  the setting off removes the copy from the phone, so later backups hold none.
+- **On iOS**, a backup of the whole iPhone that you make to iCloud or to a
+  computer includes the data of the apps on it, OnlyBudget's too, as for any
+  app.
+
+Either backup is yours, Google's or Apple's terms cover it, and OnlyBudget
+cannot read or reach it.
 
 ## What leaves your device, and when
 
@@ -76,7 +88,10 @@ your store account, under their terms and privacy policies. OnlyBudget never
 sees your payment details. The app keeps one thing about it on your phone: a
 note that the purchase was made (or restored), plus the day the app was first
 opened and the day it was last opened, so it knows where the trial stands. None
-of that is sent anywhere, and none of it is in your backups.
+of that is sent anywhere, and none of it is in the backup files you export. The
+automatic backup on Android carries the day the app was first opened, and
+nothing else of these, so that installing the app again does not start a second
+free month.
 
 ### Nothing else
 
@@ -123,6 +138,13 @@ share sheet. Once it leaves the app it is an ordinary file in your control, and
 this policy no longer governs it — if you put it in a cloud drive, that
 provider's terms apply.
 
+**Automatic backup (Android).** Off until you turn it on in Settings → Backup
+& export. While it is on, the app keeps one copy of your data up to date on the
+phone, in the one place Android's own backup may take from, as described under
+**What is stored**. A phone set up from that backup, or the app installed again
+on the same Google account, is offered the copy on its first screen; nothing is
+restored without you choosing it. Erase everything removes the copy as well.
+
 Full backups can be encrypted with a passphrase you choose. Encryption uses
 scrypt for key derivation and XChaCha20-Poly1305 for the data. The passphrase is
 never stored and cannot be recovered: if you lose it, that backup cannot be
@@ -135,8 +157,9 @@ import record and learned word from the device, and returns the app to the state
 effect immediately and cannot be undone.
 
 Uninstalling the app also removes everything on the device. (An iPhone backup
-you made earlier keeps what was there when it was made, until you delete that
-backup.)
+you made earlier, or an Android backup made while Automatic backup was on,
+keeps what was there when it was made, until you delete that backup or a newer
+one replaces it.)
 
 Because OnlyBudget keeps no copy of your data off your device, there is nothing
 to request deletion of from us, and no request to make.

@@ -6,7 +6,7 @@ import { spacing, useTheme } from '@/theme';
 import { CURRENCIES, MAX_AMOUNT, parseMoneyInput } from '@/lib/money';
 import { latestOnOrBefore } from '@/lib/recurring';
 import { notify } from '@/lib/dialogs';
-import { daysInMonth, friendlyDate, fromDateString, today } from '@/lib/dates';
+import { daysInMonth, friendlyDate, fromDateString, localDay, today } from '@/lib/dates';
 import { newId } from '@/lib/ids';
 import { unlockPrice } from '@/lib/purchases';
 import type { Frequency } from '@/types';
@@ -27,6 +27,23 @@ export default function Onboarding() {
   const insets = useSafeAreaInsets();
   const updateSettings = useAppStore((s) => s.updateSettings);
   const settings = useAppStore((s) => s.settings);
+  // A copy that came back with the phone's own backup: offered on the first page, before anything is set up.
+  const phoneBackup = useAppStore((s) => s.phoneBackup);
+  const restorePhoneBackup = useAppStore((s) => s.restorePhoneBackup);
+  const dismissPhoneBackupOffer = useAppStore((s) => s.dismissPhoneBackupOffer);
+  const [bringingBack, setBringingBack] = useState(false);
+  const bringBack = async () => {
+    if (bringingBack) return;
+    setBringingBack(true);
+    try {
+      // Restoring marks the welcome pages done, so the app moves on to Today by itself.
+      const n = await restorePhoneBackup();
+      notify(t.phoneBackupRestored(n));
+    } catch {
+      notify(t.phoneBackupUnreadable);
+      setBringingBack(false);
+    }
+  };
   const [page, setPage] = useState(0);
   const [currency, setCurrency] = useState(settings?.currency ?? locale.defaultCurrency);
   const [currencyTouched, setCurrencyTouched] = useState(false);
@@ -141,6 +158,15 @@ export default function Onboarding() {
           <Text variant="display">{t.onboardHeadline}</Text>
           <Text variant="muted" style={{ marginTop: spacing.xl, fontSize: 17 * typeScale, lineHeight: 24 * typeScale }}>{t.onboardBody}</Text>
           {Platform.OS !== 'web' ? <Text variant="muted" style={{ marginTop: spacing.md }}>{t.trialTerms(price)}</Text> : null}
+          {phoneBackup.offer && phoneBackup.found ? (
+            <Card style={{ marginTop: spacing.xl, gap: spacing.sm }}>
+              <Text variant="body">{t.phoneBackupFound(friendlyDate(localDay(phoneBackup.found.writtenAt), today(), fmt), phoneBackup.found.entries)}</Text>
+              <Row style={{ flexWrap: 'wrap', gap: spacing.sm }}>
+                <Button title={t.phoneBackupBringBack} onPress={bringBack} loading={bringingBack} />
+                <Button tone="ghost" title={t.phoneBackupStartFresh} onPress={() => dismissPhoneBackupOffer().catch(() => {})} />
+              </Row>
+            </Card>
+          ) : null}
           <View style={{ marginTop: spacing.xxl }}><Button title={t.next} onPress={() => go(1)} /></View>
           <View style={{ marginTop: spacing.md, alignItems: 'center' }}><Button tone="ghost" small title={`${t.language}: ${languageName}`} onPress={() => setShowLanguage(true)} /></View>
         </View>

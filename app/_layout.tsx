@@ -47,7 +47,11 @@ export default function RootLayout() {
 
   // Back from the background (perhaps days later): log what fell due and move to today's period.
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') useAppStore.getState().resume().catch(() => {}); });
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') useAppStore.getState().resume().catch(() => {});
+      // Leaving the app: the automatic copy is brought up to date, so the phone's backup never carries an old one.
+      else if (state === 'background') useAppStore.getState().syncPhoneBackup(true).catch(() => {});
+    });
     return () => sub.remove();
   }, []);
 
