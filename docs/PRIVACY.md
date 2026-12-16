@@ -144,6 +144,13 @@ share sheet. Once it leaves the app it is an ordinary file in your control, and
 this policy no longer governs it — if you put it in a cloud drive, that
 provider's terms apply.
 
+**Sharing with a partner.** "Send my entries" makes a file with your entries
+and their categories, which you send to another person yourself. It goes
+through no server of ours, because there is none. Add a passphrase if the file
+travels somewhere others could read it. The other person's app adds the
+entries to their own; your goals, repeating entries, reminders, debts, accounts
+and settings are not in the file.
+
 **Automatic backup (Android).** Off until you turn it on in Settings → Backup
 & export. While it is on, the app keeps one copy of your data up to date on the
 phone, in the one place Android's own backup may take from, as described under

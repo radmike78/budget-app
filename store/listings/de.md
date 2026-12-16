@@ -40,6 +40,7 @@ OnlyBudget erkennt den Betrag, ob Geld rein- oder rausgeht, die Kategorie und da
 - App-Sperre mit Face ID, Touch ID oder deinem Code
 - Export als CSV, als lesbare Zusammenfassung oder als vollständiges Backup. Mit einer Passphrase verschlüsselte Backups kannst du in deiner eigenen Cloud aufbewahren
 - Deine Daten bleiben auf deinem Telefon. Das automatische Backup, falls du es einschaltest, reist im eigenen Backup des Telefons mit (dein Google-Konto unter Android; das Backup deines iPhones enthält es ohnehin) und kommt auf einem neuen Telefon zurück
+- Zu zweit teilen: Schick deine Einträge als Datei und füge die der anderen Person zu deinen hinzu, ohne etwas dazwischen. Kein Eintrag kommt doppelt dazu
 - Eine Backup-Datei lässt sich auch auf einem anderen Telefon hinzufügen, oder sie ersetzt, was dort ist
 - Bevor ein Update ändert, wie deine Daten gespeichert sind, bleibt eine Kopie auf dem Telefon, und in den Einstellungen kommst du zu ihr zurück
 - Helles und dunkles Design
