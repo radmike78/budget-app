@@ -40,6 +40,7 @@ OnlyBudget saca el importe, si el dinero entra o sale, la categoría y la fecha,
 - Bloqueo de la app con Face ID, Touch ID o tu código
 - Exporta a CSV, a un resumen legible o a una copia completa. Las copias cifradas con una frase que eliges tú se pueden guardar en tu propia nube
 - Tus datos se quedan en tu teléfono. La copia automática, si la activas, viaja en la copia de seguridad del propio teléfono (tu cuenta de Google en Android; la copia de tu iPhone ya la incluye) y vuelve en un teléfono nuevo
+- Comparte con tu pareja: envía tus movimientos en un archivo y añade los suyos a los tuyos, sin nada por medio. Ningún movimiento se añade dos veces
 - Un archivo de copia también se puede añadir a otro teléfono, o reemplazar lo que hay en él
 - Antes de que una actualización cambie cómo se guardan tus datos, se conserva una copia en el teléfono, y desde Ajustes puedes volver a ella
 - Temas claro y oscuro

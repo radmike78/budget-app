@@ -40,6 +40,7 @@ OnlyBudget trouve le montant, s’il s’agit d’une entrée ou d’une sortie,
 - Le verrouillage de l’app par Face ID, Touch ID ou votre code
 - L’export en CSV, en résumé lisible ou en sauvegarde complète. Les sauvegardes chiffrées par une phrase secrète peuvent rester dans votre propre cloud
 - Vos données restent sur votre téléphone. La sauvegarde automatique, si vous l’activez, voyage dans la sauvegarde du téléphone (votre compte Google sur Android ; la sauvegarde de votre iPhone la contient déjà) et revient sur un nouveau téléphone
+- Partagez à deux : envoyez vos opérations dans un fichier et ajoutez celles de l’autre aux vôtres, sans intermédiaire. Aucune opération n’est ajoutée deux fois
 - Un fichier de sauvegarde peut aussi être ajouté à un autre téléphone, ou remplacer ce qui s’y trouve
 - Avant qu’une mise à jour change la façon dont vos données sont stockées, une copie est gardée sur le téléphone, et les Réglages permettent d’y revenir
 - Thèmes clair et sombre

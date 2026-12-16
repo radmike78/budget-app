@@ -40,6 +40,7 @@ OnlyBudget ricava l’importo, se sono soldi in entrata o in uscita, la categori
 - Blocco dell’app con Face ID, Touch ID o il tuo codice
 - Esportazione in CSV, in un riepilogo leggibile o in un backup completo. I backup cifrati con una frase segreta puoi tenerli nel tuo cloud
 - I tuoi dati restano sul telefono. Il backup automatico, se lo attivi, viaggia nel backup del telefono (il tuo account Google su Android; il backup del tuo iPhone lo contiene già) e torna su un telefono nuovo
+- Condividi in due: invia le tue voci in un file e aggiungi le sue alle tue, senza niente in mezzo. Nessuna voce viene aggiunta due volte
 - Un file di backup si può anche aggiungere a un altro telefono, oppure sostituire quello che c’è
 - Prima che un aggiornamento cambi il modo in cui i tuoi dati sono salvati, sul telefono resta una copia, e dalle Impostazioni puoi tornare a quella
 - Temi chiaro e scuro

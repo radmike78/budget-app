@@ -5,7 +5,8 @@ import { getDb } from '@/db/database';
 import { allTransactions } from '@/db/repositories';
 import { useAppStore } from '@/store/useAppStore';
 import { spacing, useTheme } from '@/theme';
-import { friendlyDate, localDay, longDate, nowIso, today } from '@/lib/dates';
+import { addDays, friendlyDate, localDay, longDate, nowIso, today } from '@/lib/dates';
+import { buildShareFile, isShareFile, shareContents } from '@/lib/partnerShare';
 import { buildBackup, summaryText, transactionsToCsv } from '@/lib/export';
 import { BackupValidationError, MAX_BACKUP_BYTES, MIN_PASSPHRASE_LENGTH, validateBackup } from '@/lib/validate';
 import { decryptBackup, encryptBackup, isEncryptedBackupFile } from '@/lib/backupCrypto';
@@ -13,7 +14,7 @@ import { pickTextFile, shareTextFile, timestampForFilename } from '@/lib/files';
 import { categoryName, useLocale, useDateFormat, useT } from '@/i18n';
 import { confirmDialog } from '@/lib/dialogs';
 import { Sheet } from '@/components/pickers';
-import { Button, Card, Field, Row, Screen, SectionTitle, Text } from '@/components/ui';
+import { Button, Card, Field, Row, Screen, SectionTitle, Segmented, Text } from '@/components/ui';
 
 export default function Backup() {
   const { colors } = useTheme();
@@ -45,6 +46,9 @@ export default function Backup() {
   const [askPass, setAskPass] = useState<null | { mode: 'encrypt' } | { mode: 'decrypt'; file: unknown }>(null);
   const [pass, setPass] = useState('');
   const [pass2, setPass2] = useState('');
+  const [askShare, setAskShare] = useState(false);
+  const [shareSpan, setShareSpan] = useState<'month' | '90d' | 'all'>('month');
+  const [sharePass, setSharePass] = useState('');
   if (!settings) return null;
 
   const nameOf = (c: Parameters<typeof categoryName>[0]) => categoryName(c, t);
@@ -104,6 +108,19 @@ export default function Backup() {
     return t.encryptedReady;
   });
 
+  /** A file for someone else who uses the app: entries and their categories only, with a passphrase if one was typed. */
+  const sendShare = () => run('share', async () => {
+    if (sharePass && sharePass.length < MIN_PASSPHRASE_LENGTH) throw new Error(t.passphraseShort);
+    const db = await getDb();
+    const since = shareSpan === 'month' ? `${today().slice(0, 8)}01` : shareSpan === '90d' ? addDays(today(), -89) : null;
+    const file = buildShareFile({ settings, categories, transactions: await allTransactions(db) }, nowIso(), { since });
+    if (!file.transactions.length) return t.shareNothing;
+    const text = sharePass ? JSON.stringify(await encryptBackup(JSON.stringify(file), sharePass, (n) => Crypto.getRandomBytes(n))) : JSON.stringify(file);
+    const shared = await shareTextFile(`onlybudget-share-${timestampForFilename()}${sharePass ? '.onlybudget' : ''}.json`, text);
+    setAskShare(false); setSharePass('');
+    return shared ? t.shareReady(file.transactions.length) : '';
+  });
+
   /** Returns the message to show; a declined confirmation is a normal outcome, not an error. */
   const applyRestore = async (payload: unknown): Promise<string> => {
     let data: ReturnType<typeof validateBackup>;
@@ -112,6 +129,13 @@ export default function Backup() {
     } catch (e) {
       if (e instanceof BackupValidationError) throw new Error(t.notBackupFile);
       throw e;
+    }
+    // A share file from someone else is only ever added: it never offers to replace what is here.
+    if (isShareFile(payload)) {
+      if (data.settings.currency !== settings.currency) throw new Error(t.shareCurrencyDiffers(data.settings.currency));
+      if (!(await confirmDialog(t.shareAddQ, t.shareAddBody(data.transactions.length), { confirmText: t.restoreAdd, cancelText: t.cancel }))) return t.cancelled;
+      const { added } = await mergeRestore(shareContents(data));
+      return added ? t.merged(added) : t.mergedNothing;
     }
     // With nothing here yet there is nothing to keep; otherwise the person picks between adding and replacing.
     const empty = lifetime.income === 0 && lifetime.expenses === 0 && goals.length === 0;
@@ -251,6 +275,13 @@ export default function Backup() {
         <Text variant="small">{t.restoreHint}</Text>
       </Card>
 
+      <SectionTitle>{t.shareSection}</SectionTitle>
+      <Card style={{ gap: spacing.sm }}>
+        <Text variant="small">{t.shareIntro}</Text>
+        <Button title={t.shareSend} tone="secondary" onPress={() => { setSharePass(''); setStatus(null); setAskShare(true); }} loading={busy === 'share'} />
+        <Button title={t.shareReceive} tone="secondary" onPress={restore} loading={busy === 'restore'} />
+      </Card>
+
       {status ? <Text variant="body" color={status.error ? colors.danger : colors.text} style={{ marginTop: spacing.lg }}>{status.text}</Text> : null}
 
       <Sheet visible={!!askRestore} onClose={() => chooseRestore.current?.(null)} title={t.restoreChoiceTitle}>
@@ -260,6 +291,16 @@ export default function Backup() {
           <Button tone="secondary" title={t.restoreReplace} onPress={() => chooseRestore.current?.('replace')} />
           <Button tone="ghost" title={t.cancel} onPress={() => chooseRestore.current?.(null)} />
         </View>
+      </Sheet>
+      <Sheet visible={askShare} onClose={() => { setAskShare(false); setSharePass(''); }} title={t.shareSend} scroll>
+        <Text variant="label" style={{ marginBottom: 6 }}>{t.shareWhich}</Text>
+        <Segmented value={shareSpan} onChange={setShareSpan} options={[{ value: 'month', label: t.rangeThisMonth }, { value: '90d', label: t.range90d }, { value: 'all', label: t.rangeAll }]} />
+        <Text variant="small" style={{ marginVertical: spacing.md }}>{t.shareWhat}</Text>
+        <Field label={t.sharePassphrase} value={sharePass} onChangeText={setSharePass} secureTextEntry autoCapitalize="none" maxLength={200} hint={t.sharePassphraseHint} />
+        <View>
+          <Button title={t.shareSend} onPress={sendShare} loading={busy === 'share'} />
+        </View>
+        {status && askShare ? <Text variant="small" color={status.error ? colors.danger : colors.text} style={{ marginTop: spacing.sm }}>{status.text}</Text> : null}
       </Sheet>
       <Sheet visible={!!askPass} onClose={closePassphrase} title={askPass?.mode === 'encrypt' ? t.choosePassphrase : t.enterPassphrase} scroll>
         <Field label={t.passphrase} value={pass} onChangeText={setPass} secureTextEntry autoCapitalize="none" autoFocus />

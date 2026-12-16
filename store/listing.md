@@ -42,6 +42,7 @@ OnlyBudget works out the amount, whether it's money in or out, the category and 
 - An app lock with Face ID, Touch ID or your passcode
 - Export to CSV, a readable summary, or a full backup. Passphrase-encrypted backups you can keep in your own cloud drive
 - Your data stays on your phone. Automatic backup, if you turn it on, rides in your phone's own backup (your Google account on Android; your iPhone's backup already carries it) and comes back on a new phone
+- Share with a partner: send your entries as a file and add theirs to yours, with nothing in between. Entries are never added twice
 - A backup file can also be added to another phone or replace what is there
 - Before an update changes how your data are stored, a copy is kept on the phone, and Settings can take you back to it
 - Light and dark themes
