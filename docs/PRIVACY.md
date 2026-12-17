@@ -37,6 +37,13 @@ If you put a receipt's text into the app (with your keyboard's text scanner, or
 by pasting it), the app keeps the total, the shop's name and the date as an
 entry and discards the rest. The app itself never uses the camera.
 
+On Android you can add a widget to your home screen that shows what is left to
+spend. It shows that one number where anyone looking at your unlocked phone can
+see it, so it is there only if you add it, and with the app lock on it shows no
+number at all. The widget reads the number from a small file inside the app's
+private storage; that file holds the number and its label, never your entries,
+and it is left out of every backup.
+
 On iOS and Android this storage is private to the app and is covered by the
 device's own encryption. On iOS the files are locked whenever the device is
 locked with a passcode. On the web version it is stored in your browser, under

@@ -25,6 +25,8 @@ import { shouldAskForReview } from '@/lib/reviewPrompt';
 import { askForReview } from '@/lib/storeReview';
 import { offersPhoneRestore, readPhoneBackup, shouldWritePhoneBackup, wrapPhoneBackup } from '@/lib/phoneBackup';
 import { deletePhoneBackupFile, phoneBackupSupported, readPhoneBackupFile, writePhoneBackupFile } from '@/lib/phoneBackupFile';
+import { leftWidget } from '@/lib/leftWidget';
+import { deleteLeftWidgetFile, leftWidgetSupported, writeLeftWidgetFile } from '@/lib/leftWidgetFile';
 import { earlierDay, firstDayNeedsReset, licenseFrom, type License, trialRestartsForBuild } from '@/lib/trial';
 import { onUnlocked, readStore, recordTrialStart, restore as restoreFromStore } from '@/lib/purchases';
 import { Platform } from 'react-native';
@@ -163,6 +165,8 @@ interface AppState {
   setPhoneBackup: (on: boolean) => Promise<void>;
   /** Rewrites the copy when it is due; `leaving` is the app going to the background. */
   syncPhoneBackup: (leaving?: boolean) => Promise<void>;
+  /** Rewrites the few words the Android home-screen widget shows, when they changed. */
+  syncLeftWidget: () => Promise<void>;
   /** Brings back the copy that came with the phone's backup; answers how many entries it held. */
   restorePhoneBackup: () => Promise<number>;
   dismissPhoneBackupOffer: () => Promise<void>;
@@ -180,6 +184,8 @@ export interface PhoneBackupState {
 }
 
 /** `total_changes()` when the copy was last written; null before the first write of this launch. */
+/** What the home-screen widget's file holds, so an unchanged number is not written again. Null until the first write. */
+let lastWidgetText: string | null = null;
 let changesAtPhoneCopy: number | null = null;
 let phoneCopyRun: Promise<void> | null = null;
 
@@ -401,6 +407,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
     if (run !== refreshRun) return;
     set({ settings, categories, goals, rules, keywords, keywordMap, recent, period, stats, lifetime, reminders, debts, imports, fingerprints, carryovers, carry, recap, review, frequent, accounts, accountMoves, accountBalances: accountBalances(accounts, accountSums, accountMoves) });
+    get().syncLeftWidget().catch(() => {});
   },
 
   shiftPeriod: async (delta) => {
@@ -771,6 +778,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
     // Reminders already on the schedule carry their words, which the lock keeps off the lock screen.
     if (patch.appLockEnabled !== undefined && patch.appLockEnabled !== current.appLockEnabled) get().rearmReminders(true).catch(() => {});
+    // The widget's words follow the lock, the language and the currency; a change of period or plan refreshes below.
+    get().syncLeftWidget().catch(() => {});
     // The period shape or the overall plan changed: the shown period and its totals follow.
     if (patch.budgetPeriod !== undefined || patch.overallLimit !== undefined) {
       set({ period: periodContaining(next.budgetPeriod, get().rules, today()) });
@@ -925,6 +934,26 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
     set({ phoneBackup: { supported: true, enabled: true, writtenAt: null, found: null, offer: false } });
     await get().syncPhoneBackup();
+  },
+
+  syncLeftWidget: async () => {
+    if (!leftWidgetSupported) return;
+    const { settings, rules, stats } = get();
+    if (!settings) return;
+    const day = today();
+    let text = '';
+    if (settings.onboardingDone) {
+      // The widget shows the period today is in, whichever period the screens are looking at.
+      const current = periodContaining(settings.budgetPeriod, rules, day);
+      const currentStats = stats && samePeriod(current, stats.period) ? stats : await repo.periodStats(await getDb(), current);
+      const locale = getLocale(resolveLanguage(settings.language));
+      const payload = leftWidget({ stats: currentStats, settings, rules, today: day, strings: locale.s, format: locale.format });
+      text = payload ? JSON.stringify(payload) : '';
+    }
+    if (text === lastWidgetText) return;
+    if (text) await writeLeftWidgetFile(text);
+    else await deleteLeftWidgetFile();
+    lastWidgetText = text;
   },
 
   syncPhoneBackup: async (leaving = false) => {
