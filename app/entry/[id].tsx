@@ -12,7 +12,7 @@ import { categoryName, useDateFormat, useLocale, useT } from '@/i18n';
 import { AccountPicker, CategoryPicker, DatePicker } from '@/components/pickers';
 import { Button, Field, Row, Screen, Segmented, Text } from '@/components/ui';
 import { CameToField, CurrencyPicker, useCameTo, useOtherCurrencyUsed } from '@/components/OtherCurrency';
-import { impliedRate } from '@/lib/fx';
+import { impliedRate, otherCurrency } from '@/lib/fx';
 
 export default function EditEntry() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -53,8 +53,10 @@ export default function EditEntry() {
       // Opened from a stale link there may be nothing to go back to.
       if (!found) { if (router.canGoBack()) router.back(); else router.replace('/'); return; }
       // An entry paid in another currency opens with what was paid, at its own rate.
-      const paid = found.origAmount != null && found.origCurrency ? found.origAmount : null;
-      setTx(found); setAmountState(moneyInputText(paid ?? found.amount, locale.format.decimal === ',')); fx.start(paid != null ? found.origCurrency : null, paid, impliedRate(paid, found.amount)); setType(found.type); setCategoryId(found.categoryId); setNote(found.note ?? ''); setDate(found.occurredAt); setAccountId(found.accountId ?? null);
+      // (Not when the app's currency has since become that one: then the amount is simply the amount.)
+      const paidCode = found.origAmount != null ? otherCurrency(found.origCurrency, useAppStore.getState().settings?.currency ?? 'USD') : null;
+      const paid = paidCode ? found.origAmount ?? null : null;
+      setTx(found); setAmountState(moneyInputText(paid ?? found.amount, locale.format.decimal === ',')); fx.start(paidCode, paid, impliedRate(paid, found.amount)); setType(found.type); setCategoryId(found.categoryId); setNote(found.note ?? ''); setDate(found.occurredAt); setAccountId(found.accountId ?? null);
     })();
   }, [id, router]);
 
