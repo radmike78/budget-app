@@ -78,6 +78,7 @@ Full policy: `docs/PRIVACY.md`, rendered to `docs/privacy.html`. Host it and put
 **Data Not Collected.** Nothing leaves the phone: there is no server, no analytics and no network feature of the app's own in 1.0 (Smart parsing is held back by `SMART_ASSIST` in `src/lib/features.ts`). The one-time purchase goes through StoreKit; Apple's label guidance counts only data the developer transmits off the device, and data Apple collects itself is not the developer's to declare. The app keeps a local flag only and never reads purchase history off the device. (This reading of the StoreKit case is an inference from Apple's frameworks wording, not a sentence naming StoreKit.)
 - Speech recognition uses Apple's Speech framework (on the device where supported); that is Apple's processing, not OnlyBudget's, and is not declared.
 - Backups and exports are files the user writes and keeps themselves; they are not collection.
+- "Tell us what went wrong" opens the user's own mail app with a draft; the app transmits nothing. An email a person chooses to send is support correspondence outside the app. Confirm this reading against Apple's and Google's current wording on optional, user-initiated feedback before submitting.
 - If Smart parsing ships in a later version, the label changes to **User Content → Other User Content** and **Financial Info → Other Financial Info**, purpose App Functionality, not used for tracking, linked to the user (the request carries their own API key), and the feature's consent dialog covers Guideline 5.1.2(i).
 
 ### Google Play data safety

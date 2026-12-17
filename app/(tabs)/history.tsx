@@ -78,9 +78,12 @@ export default function HistoryScreen() {
   // Counted in SQL over every match, so the one line under the filters is true
   // whether the list below it holds a page or everything.
   const [totals, setTotals] = useState({ count: 0, income: 0, expenses: 0 });
-  const [shown, setShown] = useState(PAGE);
+  // How many rows are loaded, kept with the filters it belongs to: a new filter is back at the first page in the
+  // same render, so the list is read once for it (an effect that reset the page read the old list once more first).
+  const [page, setPage] = useState({ key: '', shown: PAGE });
   // Queries can finish out of order while typing; only the latest one may set the rows.
   const requestId = useRef(0);
+  const lastLoad = useRef(0);
   const settings = useAppStore((s) => s.settings);
   const rules = useAppStore((s) => s.rules);
 
@@ -116,8 +119,11 @@ export default function HistoryScreen() {
     return { start: null, end: null };
   }, [range, day, payMode, rules, customSpan]);
 
+  const filterKey = `${searchQuery}|${type}|${categoryId}|${accountId}|${range}`;
+  const shown = page.key === filterKey ? page.shown : PAGE;
   const load = useCallback(async () => {
     const id = ++requestId.current;
+    lastLoad.current = Date.now();
     const db = await getDb();
     const query = { search: searchQuery, type, categoryId, accountId, from: bounds.start, to: bounds.end };
     const [list, sums] = await Promise.all([
@@ -128,9 +134,9 @@ export default function HistoryScreen() {
   }, [searchQuery, type, categoryId, accountId, bounds, shown, sort, direction]);
 
   useEffect(() => { load(); }, [load, recent]);
-  useFocusEffect(useCallback(() => { load(); }, [load]));
-  // A new filter starts at the first page again.
-  useEffect(() => { setShown(PAGE); }, [search, type, categoryId, accountId, range]);
+  // Coming back to the tab reads again; a change of filter is already read by the effect above, and reading it
+  // a second time in the same breath scanned the whole history twice.
+  useFocusEffect(useCallback(() => { if (Date.now() - lastLoad.current > 400) load(); }, [load]));
 
   const category = categories.find((c) => c.id === categoryId);
   const account = accounts.find((a) => a.id === accountId);
@@ -188,7 +194,7 @@ export default function HistoryScreen() {
         ListHeaderComponent={header}
         renderItem={({ item }) => <TransactionRow tx={item} onPress={() => router.push(`/entry/${item.id}`)} />}
         ListEmptyComponent={<EmptyState title={t.noMatches} body={t.noMatchesBody} />}
-        ListFooterComponent={rows.length < totals.count ? <Button tone="secondary" title={t.showMore} onPress={() => setShown((n) => n + PAGE)} style={{ marginTop: spacing.md }} /> : null}
+        ListFooterComponent={rows.length < totals.count ? <Button tone="secondary" title={t.showMore} onPress={() => setPage({ key: filterKey, shown: shown + PAGE })} style={{ marginTop: spacing.md }} /> : null}
         contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: insets.bottom + spacing.xxl, width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center' }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"

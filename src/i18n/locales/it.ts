@@ -656,6 +656,11 @@ export const it: LocaleDef = {
     whatWePromise: 'Cosa promettiamo',
     help: 'Aiuto',
     helpSub: 'Come dire, scrivere, chiedere e correggere.',
+    feedback: 'Dicci cosa non ha funzionato',
+    feedbackSub: 'Apre la tua app di posta con una bozza. Non viene inviato nulla finché non la invii tu.',
+    feedbackSubject: 'Commenti su OnlyBudget',
+    feedbackBody: 'Cosa è successo:\n\nCosa mi aspettavo:\n\nSe l’app ha capito male qualcosa, la frase che hai detto o scritto è ciò che aiuta di più.',
+    feedbackNoMail: (address: string): string => `Non si è aperta nessuna app di posta. Puoi scrivere a ${address}.`,
     helpIntro: 'Tutto qui funziona a voce o scrivendo. Niente viene salvato finché non tocchi Salva sulla scheda.',
     helpTopics: [
       ['Aggiungere una voce', 'Tocca il microfono e di’ cos’è successo, oppure scrivilo: "speso 12 per il pranzo", "ricevuto lo stipendio 2400", "benzina 40 ieri". Funzionano anche più voci in una volta: "9,87 da Starbucks e 58 al ristorante coreano". Una scheda mostra cosa è stato capito; tocca Salva per tenerla. Sotto la barra, ciò che registri più spesso è a un tocco: si apre la stessa scheda, già compilata. Qualcosa che registri spesso? "Lo stesso" o "un altro caffè" riapre la tua ultima voce corrispondente, con la data di oggi. "Dividi 60 tra spesa e casa" crea una scheda per parte.'],

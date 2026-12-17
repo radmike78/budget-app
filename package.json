@@ -19,6 +19,7 @@
     "check:web-security": "node scripts/web-security-check.mjs dist",
     "ui:shots": "node scripts/ui-screenshots.mjs dist out/shots",
     "ui:walkthrough": "node scripts/ui-walkthrough.mjs dist out/walk",
+    "ui:perf": "node scripts/ui-perf.mjs dist out/perf",
     "ui:scenario": "node scripts/ui-scenario-shots.mjs dist out/scenario",
     "ui:persona": "node scripts/ui-persona-shots.mjs dist out/persona",
     "ui:sweep": "node scripts/ui-sweep-shots.mjs dist out/sweep",
