@@ -1,4 +1,5 @@
 import { ISO_RULE, byMonthRule, byYearRule, endOfYearRule, dayMonthRule, dayOfMonthRule, relativeFutureRules, relativePastRules, slashRule, weekdayRule } from '../dateRules';
+import { words } from '../commandRules';
 import { makeNumberWords } from '../numbers';
 import type { LanguagePack } from '../types';
 import { periodWords } from '../questionRules';
@@ -266,6 +267,13 @@ export const es: LanguagePack = {
     tailLead: /^(?:(?:no|ah|eh|espera|perd[oó]n|en realidad|la verdad|bueno)[, ]+)*(?:eso|esto|eso fue|eran|fueron|era|fue|costó|costo|fue de|son)\s+/iu,
     // The start of a change to the last entry; only a new amount, category or date may follow.
     lead: /^(?:(?:ay|uy|ups|oh|perdón|perdon|perdona|lo siento|espera|bueno|vale|ok|oye|eh|mmm|hmm|no|me equivoqué|me equivoque|error|mejor|a ver|digo)[, ]+)*(?:digo[, ]+|no[, ]+(?:eran|era|fueron|fue|es|son) [$€]?\d[\d.,]*,? (?:eran|era|fueron|fue|es|son|sino)(?![\p{L}])|en realidad[, ]+(?:(?:eso |esto )?(?:fue|fueron|era|eran|es|son|costó|costo|salió|salio|ha sido|han sido)(?: de)?(?![\p{L}]))?|(?:cámbi|cambi|corríg|corrig|pón|pon|pás|pas|muév|muev|mét|met|déj|dej|apúnt|apunt)(?:a|e|o)?(?:lo|la)(?![\p{L}])(?: (?:a|al|en|como|por|para|de|bajo))?|(?:cambia|corrige|pon|pasa|mueve|mete|apunta) (?:eso|esto|el último|el ultimo|la última|la ultima|lo último|lo ultimo)(?: (?:a|al|en|como|por|para|de|bajo))?|que (?:sean?|fueron|fuera|fueran|quede en)(?![\p{L}])|(?:quise|quería|queria|quiero) decir(?![\p{L}])|mejor dicho|o sea(?![\p{L}])|corrección:?|correccion:?|(?:eso|esto|el último|el ultimo|la última|la ultima|lo último|lo ultimo) (?:debería ser|deberia ser|deberían ser|deberian ser|tendría que ser|tendria que ser|era en realidad|fue en realidad|eran en realidad|fueron en realidad|va en|iba en|va a|va como|es de|era de)(?![\p{L}])|(?:(?:eso|esto) )?(?:fue|era)(?= (?:ayer|anoche|anteayer|antier|antes de ayer|hoy|el |la semana|el mes|hace |esta ))|(?:no|perdón|perdon|perdona|ups|uy|error|me equivoqué|me equivoque|espera|esperá|espere|un momento|momento|un segundo|eh|mmm|hmm|este|esto|o sea|digo)[, ]+(?:(?:eran|fueron|era|fue|son|es) )?(?=[$€]?\d))\s*/u,
+  },
+  voiceControl: {
+    lead: words('cambia|cambiar|c[aá]mbiame|pon|ponme|poner|usa|usar|activa|activar|h[aá]blame|habla|s[eé]|modo|voz|personalidad|tono|actitud'),
+    alone: words('sin bromas|c[aá]llate|silencio|solo los datos|sin comentarios'),
+    voices: [[words('bromista|burl[oó]n|burlona|sarc[aá]stic[oa]|b[uú]rlate'), 'roaster'], [words('entrenadora?|coach'), 'coach'], [words('amig[oa]'), 'friend'], [words('voz normal|modo normal|normal|sin voz|sin bromas|c[aá]llate|silencio|solo los datos|sin comentarios'), 'plain']],
+    attitudes: [[words('picante|m[aá]s dur[oa]|m[aá]s fuerte|sin piedad'), 'spicy'], [words('amable|suave|tranquil[oa]|delicad[oa]|c[aá]lmate'), 'nice'], [words('juguet[oó]n|juguetona|divertid[oa]'), 'playful']],
+    genders: [[words('femenina|mujer|chica'), 'female'], [words('masculina|hombre|chico'), 'male']],
   },
   account: {
     lead: /(?:^|[\s,])(?:(?:pagu[eé]|pagado|pago|pagando)\s+)?(?:con|desde|usando|por)\s+(?:(?:mi|la|el|nuestra|nuestro)\s+)?(?:(?:cuenta|tarjeta)\s+(?:de\s+)?)?$/i,

@@ -1,4 +1,5 @@
 import { dayOfMonthRule, ISO_RULE, byMonthRule, byYearRule, endOfYearRule, dayMonthRule, relativeFutureRules, relativePastRules, slashRule, weekdayRule } from '../dateRules';
+import { words } from '../commandRules';
 import { makeNumberWords } from '../numbers';
 import type { LanguagePack } from '../types';
 import { periodWords } from '../questionRules';
@@ -245,6 +246,13 @@ export const fr: LanguagePack = {
     // The start of a fix, followed only by the new amount, category or date: "en fait c'était 14", "non, 14",
     // "mets plutôt 14", "change en 14", "mets-le dans courses", "c'était hier", "je voulais dire 15".
     lead: /^(?:(?:oh|oups|oops|pardon|désolé|désolée|dsl|attends|attendez|euh|heu|bon|ah|zut|mince|ok|okay|non|nan|je me suis trompée?|je me suis plantée?|erreur)[, ]+)*(?:(?:en fait|en vrai|en réalité|finalement|au final)(?:[, ]+(?:non|nan))?(?:[, ]+(?:c'était|c'etait|c'est|ça faisait|ca faisait|ça fait|ca fait|(?:mets|mettez|change|changez|corrige|corrigez)(?:-le|-la| ça| ca)?(?: (?:en|à|a|dans|pour|par))?))?|pas [$€]?\d[\d.,]*(?: (?:euros?|balles|€))?(?:[, ]+(?:mais|plutôt|c'est|c'était|c'etait|c'est plutôt|c'était plutôt))?|(?:change|changez|modifie|modifiez|corrige|corrigez|remplace|remplacez)(?:(?:-le|-la| ça| ca| le montant| la somme| la catégorie| la date| la dernière| le dernier)(?: (?:en|à|a|pour|par|dans|avec))?| (?:en|à|a|pour|par)| ?:)(?![\p{L}])|(?:mets|mettez|met|range|rangez|classe|classez|déplace|déplacez|bouge|bougez)(?:(?:-le|-la| ça| ca| la dernière| le dernier)(?: plutôt)?| plutôt)(?: (?:en|à|a|dans|sous|pour|comme|avec))?(?![\p{L}])|(?:c'était|c'etait|ça faisait|ca faisait|c'est)(?= (?:hier|avant-hier|avant hier|aujourd'hui|ce matin|ce midi|ce soir|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|le \d|la semaine|le mois|il y a)(?![\p{L}]))|(?:c'était|c'etait|c'est|ça faisait|ca faisait|ça fait|ca fait)(?= [$€]?\d[\d.,]*(?: (?:euros?|balles|€))? (?:en fait|en vrai|finalement|au final|plutôt)$)|(?:c'était|c'etait|c'est|ça faisait|ca faisait|ça fait|ca fait) plutôt|plutôt|(?:je voulais dire|je veux dire|j'voulais dire|je voulais mettre|je voulais écrire|je voulais taper)|(?:ça|ca|c') ?(?:aurait dû être|aurait du être|devait être|devrait être)|le (?:bon )?montant (?:c'est|c'était|c'etait|est|était)|correction ?:?|(?:non|nan|pardon|oups|oops|désolé|désolée|dsl|euh|attends|je me suis trompée?|je me suis plantée?|erreur)[, ]+(?:(?:c'était|c'etait|c'est|ça fait|ca fait|ça faisait)(?![\p{L}])|(?=[$€]?\d)))(?:[, ]+plutôt)?\s*/u,
+  },
+  voiceControl: {
+    lead: words('change[rz]?|passe[rz]?|mets|mettez|mettre|utilise[rz]?|active[rz]?|parle[- ]moi|parlez[- ]moi|sois|soyez|mode|voix|personnalité|ton|attitude'),
+    alone: words('sans blagues?|tais[- ]toi|taisez[- ]vous|silence|juste les chiffres|sans commentaires?'),
+    voices: [[words('taquine?|moqueu(?:r|se)|sarcastique|vanne[- ]moi'), 'roaster'], [words('coach|entra[iî]neu(?:r|se)'), 'coach'], [words('amie?|pote|copain|copine'), 'friend'], [words('voix neutre|mode neutre|neutre|sans voix|sans blagues?|tais[- ]toi|taisez[- ]vous|silence|juste les chiffres|sans commentaires?'), 'plain']],
+    attitudes: [[words('piquante?|plus dur|plus m[ée]chant|plus fort|sans piti[ée]'), 'spicy'], [words('gentil(?:le)?|doux|douce|plus calme|tout doux'), 'nice'], [words('joueu(?:r|se)|dr[oô]le|l[ée]g[eè]re?'), 'playful']],
+    genders: [[words('f[ée]minine|femme'), 'female'], [words('masculine|homme'), 'male']],
   },
   account: {
     lead: /(?:^|[\s,])(?:(?:pay[ée]e?s?|r[ée]gl[ée]e?s?)\s+)?(?:avec|par|depuis|via)\s+(?:(?:mon|ma|mes|le|la|notre)\s+|l')?(?:(?:compte|carte)\s+)?$/i,

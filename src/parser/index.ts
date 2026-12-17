@@ -1221,10 +1221,14 @@ function parseAll(input: string, ctx: ParseContext): ParseResult[] {
   // "pause netflix", "mark the trip goal done": only when the words name a repeating entry or a goal that exists.
   const control = raw.length <= MAX_QUESTION_LENGTH ? parseControl(raw, ctx, pack) : null;
   if (control) return [{ ...baseResult(raw, ctx.today), kind: 'command', command: control, confidence: 1, needsReview: false }];
+  // "nimm den Spötter", "mets la voix taquine": a change of voice in the app's language is read before a fix, since the
+  // verbs are the same ("take", "put") and what follows names a voice, never an amount, a category or a day.
+  const voiceChange = pack.voiceControl && raw.length <= MAX_QUESTION_LENGTH && !saysNumber(raw, prepare(raw, pack), pack) ? parseVoiceCommand(raw, pack.voiceControl) : null;
+  if (voiceChange && !question) return [{ ...baseResult(raw, ctx.today), kind: 'command', command: voiceChange, confidence: 1, needsReview: false }];
   const correction = parseCorrectionText(raw, ctx, pack);
   if (correction) return [correction];
   if (question) return [question];
-  const command = raw.length <= MAX_QUESTION_LENGTH ? (ctx.language === 'en' ? parseVoiceCommand(raw) : null) ?? parseSpokenSetting(raw, pack) ?? parseAgain(raw, pack) : null;
+  const command = raw.length <= MAX_QUESTION_LENGTH ? (pack.code === 'en' ? parseVoiceCommand(raw) : voiceChange) ?? parseSpokenSetting(raw, pack) ?? parseAgain(raw, pack) : null;
   if (command) return [{ ...baseResult(raw, ctx.today), kind: 'command', command, confidence: 1, needsReview: false }];
   // "costco 60, 40 groceries 20 household", "split 60 between groceries and household": several entries from one purchase.
   const split = parseSplit(raw, ctx, pack);

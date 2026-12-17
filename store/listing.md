@@ -35,6 +35,7 @@ OnlyBudget works out the amount, whether it's money in or out, the category and 
 - Say what you want done, too: "pause netflix", "set my groceries plan to 400", "same again", "split 60 between groceries and household", "mark the trip goal done"
 - Budget by calendar month or from payday to payday, with a "safe to spend until payday" number that keeps the bills back
 - Statement import: a PDF or CSV from your bank or card, read on your phone, every line shown before anything is saved
+- A voice that talks back, if you want one: a Friend, a Coach or a Roaster adds one line after each entry, in your language. It teases the latte, never you, and says nothing about rent and bills
 - Optional accounts you name yourself (cash, checking, a card), each with its own balance: "lunch 12 with cash", "what's my balance?". Never linked to a bank
 - Receipts without typing: scan the text with your phone's own keyboard or paste it, and the app finds the total, the shop and the date
 - Reminders you set yourself. The app never notifies you on its own

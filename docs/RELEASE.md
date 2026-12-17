@@ -247,9 +247,12 @@ ko, zh) draws the screenshots for that language, in that market's currency.
   `SCHEDULE_EXACT_ALARM`, so under Doze a 9:00 reminder can arrive some minutes
   late. That is the calm choice; a budgeting nudge does not need the alarm
   permission that clock apps request.
-- The voices (`friend`, `coach`, `roaster`) only have English lines. In any other
-  app language the app stays quiet rather than speaking English at someone who
-  did not ask for it.
+- The voices (`friend`, `coach`, `roaster`) have lines written for each of the
+  eight languages, not translated from English. A language added later stays
+  quiet until its own lines exist, rather than speaking English at someone who
+  did not ask for it. Have a native speaker read each language's lines
+  (`src/lib/personas/lines.<lang>.ts`) before release: humour is where a
+  non-native text shows first.
 - The calendar picks single days; there is no typed date any more. A date years
   away is reached month by month, which suits a budget and nothing else needs.
 - The trial is counted on the phone: the first and latest days the app was

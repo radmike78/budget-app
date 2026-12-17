@@ -14,16 +14,17 @@ import { LANGUAGE_OPTIONS, deviceCurrency, deviceLanguage, getLocale, useDateFor
 import { DatePicker, Sheet } from '@/components/pickers';
 import { Button, Card, CONTENT_MAX_WIDTH, Field, ListItem, Row, Segmented, Text, useTypeScale } from '@/components/ui';
 import { VoicePicker } from '@/components/VoicePicker';
+import { personasAvailable } from '@/lib/personas';
 
 const ALL_PAGES = ['why', 'setup', 'money', 'how', 'voice', 'pick'] as const;
-// The voices' lines exist in English only, so other languages are not offered a voice that would stay quiet.
+// A language the voices have no lines for is not offered a voice that would stay quiet.
 const PAGES_WITHOUT_VOICE = ['why', 'setup', 'money', 'how'] as const;
 
 export default function Onboarding() {
   const { colors } = useTheme();
   const t = useT();
   const locale = useLocale();
-  const PAGES: readonly string[] = useLanguageCode() === 'en' ? ALL_PAGES : PAGES_WITHOUT_VOICE;
+  const PAGES: readonly string[] = personasAvailable(useLanguageCode()) ? ALL_PAGES : PAGES_WITHOUT_VOICE;
   const insets = useSafeAreaInsets();
   const updateSettings = useAppStore((s) => s.updateSettings);
   const settings = useAppStore((s) => s.settings);

@@ -5,10 +5,10 @@
 import { useAppStore } from '@/store/useAppStore';
 import { getDb } from '@/db/database';
 import { getAppState, setAppState } from '@/db/repositories';
-import { resolveLanguage, type Strings } from '@/i18n';
+import { getLocale, resolveLanguage, type Strings } from '@/i18n';
 import { categoryName } from '@/i18n';
 import { formatMoney } from '@/lib/money';
-import { personaLine, remember } from '@/lib/personas';
+import { amountScale, personaLine, remember } from '@/lib/personas';
 import { contributionEvent, transactionEvent, type SavedEntry } from '@/lib/personas/context';
 import type { Goal } from '@/types';
 
@@ -31,8 +31,10 @@ async function loadRecent(): Promise<string[]> {
 async function lineFor(build: () => ReturnType<typeof transactionEvent>): Promise<string | null> {
   const { settings } = useAppStore.getState();
   if (!settings || settings.voice === 'plain') return null;
-  const money = (n: number) => formatMoney(n, settings.currency, { compact: true });
-  const line = personaLine(build(), { voice: settings.voice, attitude: settings.attitude, language: resolveLanguage(settings.language) }, money, await loadRecent());
+  // Money in the line is written the way the rest of the screen writes it ("4 $" in Spanish, "$4" in English).
+  const format = getLocale(resolveLanguage(settings.language)).format;
+  const money = (n: number) => formatMoney(n, settings.currency, { compact: true, format });
+  const line = personaLine(build(), { voice: settings.voice, attitude: settings.attitude, language: resolveLanguage(settings.language), scale: amountScale(settings.currency) }, money, await loadRecent());
   if (!line) return null;
   recent = remember(recent ?? [], line.key);
   getDb().then((db) => setAppState(db, RECENT_KEY, JSON.stringify(recent))).catch(() => {});
