@@ -17,6 +17,7 @@ import { notify } from '@/lib/dialogs';
 import { reminderSentence } from '@/lib/plain';
 import { reminderDateTime } from '@/lib/reminders';
 import { Button, Field, Row, Segmented, Text } from './ui';
+import { CameToField, CurrencyPicker, useCameTo, useOtherCurrencyUsed } from './OtherCurrency';
 
 /**
  * Shows what was understood and lets the user fix any field with one tap
@@ -41,8 +42,13 @@ export function ConfirmationCard({ result, onDone, onCancel }: { result: ParseRe
   const learnCategory = useAppStore((s) => s.learnCategory);
   const addReminder = useAppStore((s) => s.addReminder);
   const accounts = useAppStore((s) => s.accounts);
+  const rememberRate = useAppStore((s) => s.rememberRate);
+  // Paid in another currency: only on an entry. The amount field then holds what was paid, and `fx` what it came to.
+  const fx = useCameTo();
+  const fxUsed = useOtherCurrencyUsed();
+  const [showCurrency, setShowCurrency] = useState(false);
 
-  const [amountText, setAmountText] = useState('');
+  const [amountText, setAmountTextState] = useState('');
   const [type, setType] = useState<TxType>('expense');
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -67,7 +73,7 @@ export function ConfirmationCard({ result, onDone, onCancel }: { result: ParseRe
 
   useEffect(() => {
     if (!result) return;
-    setAmountText(result.amount != null ? moneyInputText(result.amount, locale.format.decimal === ',') : '');
+    setAmountTextState(result.amount != null ? moneyInputText(result.amount, locale.format.decimal === ',') : '');
     setType(result.type);
     setCategoryId(result.categoryId);
     setAccountId(result.editOf ? result.editOf.accountId ?? null : result.accountId ?? defaultAccount(accounts)?.id ?? null);
@@ -82,10 +88,17 @@ export function ConfirmationCard({ result, onDone, onCancel }: { result: ParseRe
     setLogTransfer(true);
     setRepeat(true);
     setError(null);
+    fx.start(result.kind === 'transaction' || result.kind === 'unknown' ? result.currency : null, result.amount, result.rate);
   }, [result]);
 
   const category = useMemo(() => categories.find((c) => c.id === categoryId) ?? null, [categories, categoryId]);
   const amount = parseMoneyInput(amountText, locale.format.decimal === ',');
+  const setAmountText = (text: string) => {
+    setAmountTextState(text);
+    fx.paidChanged(parseMoneyInput(text, locale.format.decimal === ','));
+  };
+  const isEntry = result?.kind === 'transaction' || result?.kind === 'unknown';
+  const foreign = isEntry ? fx.currency : null;
   const goal = result?.goalId ? goals.find((g) => g.id === result.goalId) : null;
 
   const changeType = (next: TxType) => {
@@ -137,6 +150,13 @@ export function ConfirmationCard({ result, onDone, onCancel }: { result: ParseRe
       }
       return;
     }
+    // Paid in another currency: what is saved is what it came to; what was paid rides along.
+    let saved = amount;
+    if (foreign) {
+      if (fx.homeAmount == null || fx.homeAmount <= 0) { setError(t.cameToMissing(fx.home)); return; }
+      saved = fx.homeAmount;
+    }
+    const paid = foreign ? { origAmount: amount, origCurrency: foreign } : { origAmount: null, origCurrency: null };
     setSaving(true);
     try {
       if (result.kind === 'goal') {
@@ -149,18 +169,20 @@ export function ConfirmationCard({ result, onDone, onCancel }: { result: ParseRe
         onDone(t.toastAdded(money(amount, { compact: true }), goal.name), await personaLineForContribution(amount, goal.id));
       } else if (result.editOf) {
         // A spoken correction ("make that 14") changes the saved entry; what was first said stays its source.
-        await updateTransaction({ ...result.editOf, amount, type, categoryId, note: note.trim() || null, occurredAt: date, accountId });
-        onDone(t.toastUpdated(money(amount, { compact: true }), categoryName(category, t)));
+        await updateTransaction({ ...result.editOf, ...paid, amount: saved, type, categoryId, note: note.trim() || null, occurredAt: date, accountId });
+        onDone(t.toastUpdated(money(saved, { compact: true }), categoryName(category, t)));
       } else if (result.repeat && repeat) {
         // "netflix 15.99 every month" with the switch left on: a repeating entry, and the catch-up logs what is due now.
-        await saveRule({ id: newId(), amount, type, categoryId, frequency: result.repeat, nextOccurrence: date, note: note.trim() || null, active: true, accountId });
+        await saveRule({ id: newId(), amount: saved, type, categoryId, frequency: result.repeat, nextOccurrence: date, note: note.trim() || null, active: true, accountId });
         if (categoryId && categoryId !== result.categoryId && result.raw) await learnCategory(result.raw, categoryId);
-        onDone(t.toastRepeatingSet(money(amount, { compact: true }), t.frequency[result.repeat]));
+        onDone(t.toastRepeatingSet(money(saved, { compact: true }), t.frequency[result.repeat]));
       } else {
-        await addTransaction({ amount, type, categoryId, note: note.trim() || null, rawInput: result.raw, occurredAt: date, accountId });
+        await addTransaction({ ...paid, amount: saved, type, categoryId, note: note.trim() || null, rawInput: result.raw, occurredAt: date, accountId });
         if (categoryId && categoryId !== result.categoryId && result.raw) await learnCategory(result.raw, categoryId);
-        onDone(t.toastLogged(money(amount, { compact: true }), type === 'income', categoryName(category, t)), await personaLineForTransaction({ amount, type, categoryId, note: note.trim() || null, occurredAt: date }, t));
+        onDone(t.toastLogged(money(saved, { compact: true }), type === 'income', categoryName(category, t)), await personaLineForTransaction({ amount: saved, type, categoryId, note: note.trim() || null, occurredAt: date }, t));
       }
+      // The rate these two amounts imply fills in the next entry in that currency.
+      if (foreign && result.kind !== 'goal' && result.kind !== 'contribution') rememberRate(foreign, saved / amount).catch(() => {});
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } catch (e) {
       setError(t.didntWork((e as Error).message));
@@ -192,7 +214,7 @@ export function ConfirmationCard({ result, onDone, onCancel }: { result: ParseRe
       ) : null}
 
       {result.kind !== 'reminder' ? <Field
-        label={result.kind === 'goal' ? t.targetAmount : result.kind === 'plan' ? (payMode ? t.periodLimit : t.monthlyLimit) : t.amount}
+        label={result.kind === 'goal' ? t.targetAmount : result.kind === 'plan' ? (payMode ? t.periodLimit : t.monthlyLimit) : foreign ? t.amountIn(foreign) : t.amount}
         value={amountText}
         onChangeText={setAmountText}
         keyboardType="decimal-pad"
@@ -200,6 +222,7 @@ export function ConfirmationCard({ result, onDone, onCancel }: { result: ParseRe
         autoFocus={result.amount == null}
         inputStyle={{ fontSize: 28, fontWeight: '700' }}
       /> : null}
+      {foreign ? <CameToField home={fx.home} currency={foreign} rate={fx.rate} value={fx.homeText} onChangeText={(v) => { fx.cameToChanged(v, amount); setError(null); }} /> : null}
 
       {result.kind === 'reminder' ? (
         <>
@@ -268,6 +291,7 @@ export function ConfirmationCard({ result, onDone, onCancel }: { result: ParseRe
             <Button tone="secondary" small title={catLabel} onPress={() => setShowCat(true)} />
             <Button tone="secondary" small title={friendlyDate(date, today(), fmt)} onPress={() => setShowDate(true)} />
             {accountButton}
+            {foreign || fxUsed ? <Button tone="secondary" small title={foreign ?? fx.home} accessibilityLabel={t.currencyButton(foreign ?? fx.home)} onPress={() => setShowCurrency(true)} /> : null}
           </Row>
           <Field label={t.note} maxLength={500} value={note} onChangeText={setNote} placeholder={t.optional} />
           {result.repeat && !result.editOf ? (
@@ -279,6 +303,7 @@ export function ConfirmationCard({ result, onDone, onCancel }: { result: ParseRe
           <CategoryPicker visible={showCat} onClose={() => setShowCat(false)} onPick={(c) => setCategoryId(c.id)} kind={type} selectedId={categoryId} categories={categories} />
           <DatePicker visible={showDate} onClose={() => setShowDate(false)} value={date} onPick={setDate} />
           {accountSheet}
+          <CurrencyPicker visible={showCurrency} onClose={() => setShowCurrency(false)} selected={foreign} onPick={(code) => fx.start(code, amount)} />
         </>
       )}
 

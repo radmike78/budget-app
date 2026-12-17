@@ -5,7 +5,8 @@ import { useAppStore } from '@/store/useAppStore';
 import { personaLineForTransaction } from '@/components/persona';
 import { radius, spacing, useTheme } from '@/theme';
 import { friendlyDate, longDate, nowIso, today } from '@/lib/dates';
-import { moneyInputText, parseMoneyInput } from '@/lib/money';
+import { formatMoney, moneyInputText, parseMoneyInput } from '@/lib/money';
+import { convert, impliedRate, otherCurrency } from '@/lib/fx';
 import { newId } from '@/lib/ids';
 import { categoryName, hintText, useDateFormat, useLocale, useMoney, useT } from '@/i18n';
 import { HINT, type ParseResult } from '@/parser';
@@ -14,6 +15,7 @@ import { CategoryPicker, DatePicker, Sheet, TimePicker } from './pickers';
 import { notify } from '@/lib/dialogs';
 import { reminderDateTime } from '@/lib/reminders';
 import { Button, Field, Row, Segmented, Text } from './ui';
+import { CameToField } from './OtherCurrency';
 
 interface Draft {
   key: string;
@@ -31,6 +33,8 @@ interface Draft {
   goalId: string | null;
   /** The account said for the whole sentence ("... with cash"); without one each entry goes where new entries go. */
   accountId?: string;
+  /** Paid in another currency (said, or set for a trip): the amount is in it, and the card asks once what the lot came to. */
+  currency: string | null;
   reminderText: string;
   reminderTime: string;
   reminderRepeat: ReminderRepeat;
@@ -53,6 +57,7 @@ function toDraft(r: ParseResult, i: number, decimalComma: boolean): Draft {
     targetDate: r.targetDate ?? null,
     goalId: r.goalId,
     accountId: r.accountId,
+    currency: (r.kind === 'transaction' || r.kind === 'unknown') && r.currency ? r.currency : null,
     reminderText: r.reminderText ?? '',
     reminderTime: r.reminderTime ?? '09:00',
     reminderRepeat: r.reminderRepeat ?? 'none',
@@ -78,6 +83,11 @@ export function MultiConfirmationCard({ results, onDone, onCancel }: { results: 
   const contributeToGoal = useAppStore((s) => s.contributeToGoal);
   const learnCategory = useAppStore((s) => s.learnCategory);
   const addReminder = useAppStore((s) => s.addReminder);
+  const home = useAppStore((s) => s.settings?.currency ?? 'USD');
+  const rates = useAppStore((s) => s.fx.rates);
+  const rememberRate = useAppStore((s) => s.rememberRate);
+  // What the entries in each other currency came to, all together, once the person has typed it.
+  const [cameTo, setCameTo] = useState<Record<string, string>>({});
 
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [pickingCat, setPickingCat] = useState<number | null>(null);
@@ -90,6 +100,7 @@ export function MultiConfirmationCard({ results, onDone, onCancel }: { results: 
   useEffect(() => {
     if (!results) return;
     setDrafts(results.map((r, i) => toDraft(r, i, locale.format.decimal === ',')));
+    setCameTo({});
     setError(null);
   }, [results]);
 
@@ -100,6 +111,16 @@ export function MultiConfirmationCard({ results, onDone, onCancel }: { results: 
     const same = results.every((r) => r.raw === first);
     return same ? first : results.map((r) => r.raw).join(' · ');
   }, [results]);
+
+  // Each other currency on the card: what was paid in it in all, what that came to (typed, else at the rate kept
+  // on the phone), and the rate the two imply. One question for the lot, never one per row.
+  const paidIn = (d: Draft) => (d.kind === 'transaction' ? otherCurrency(d.currency, home) : null);
+  const foreign = [...new Set(drafts.map(paidIn).filter((c): c is string => !!c))].map((code) => {
+    const paid = drafts.reduce((sum, d) => (paidIn(d) === code ? sum + (parseMoneyInput(d.amountText, decimalComma) ?? 0) : sum), 0);
+    const kept = convert(paid, rates[code] ?? null, home);
+    const text = cameTo[code] ?? (kept != null ? moneyInputText(kept, decimalComma) : '');
+    return { code, paid, text, rate: impliedRate(paid, parseMoneyInput(text, decimalComma)) };
+  });
 
   const update = (i: number, patch: Partial<Draft>) => setDrafts((d) => d.map((row, j) => (j === i ? { ...row, ...patch } : row)));
   const remove = (i: number) => {
@@ -124,28 +145,35 @@ export function MultiConfirmationCard({ results, onDone, onCancel }: { results: 
     if (drafts.some((d) => d.kind === 'reminder' && !d.reminderText.trim())) { setError(t.giveReminderText); return; }
     if (drafts.some((d) => d.kind === 'reminder' && d.reminderRepeat === 'none' && reminderDateTime(d.date, d.reminderTime) <= new Date())) { setError(t.reminderInPast); return; }
     if (drafts.some((d) => d.kind === 'goal' && !d.goalName.trim())) { setError(t.giveGoalName); return; }
+    if (foreign.some((f) => f.rate == null)) { setError(t.cameToMissing(home)); return; }
+    const rateOf = (d: Draft) => foreign.find((f) => f.code === paidIn(d))?.rate ?? null;
     setSaving(true);
     setError(null);
     let out = 0;
     let inc = 0;
     let blocked: 'denied' | 'unsupported' | 'failed' | null = null;
     let biggest: { amount: number; type: 'income' | 'expense'; categoryId: string | null; note: string | null; occurredAt: string } | null = null;
-    const saveOne = async (d: Draft, amount: number) => {
+    const saveOne = async (d: Draft, typed: number) => {
       if (d.kind === 'reminder') {
         const state = await addReminder({ text: d.reminderText.trim(), date: d.date, time: d.reminderTime, repeat: d.reminderRepeat });
         if (state !== 'granted') blocked = state;
         return;
       }
       if (d.kind === 'goal') {
-        await saveGoal({ id: newId(), name: d.goalName.trim(), kind: d.goalKind, targetAmount: amount, currentAmount: 0, targetDate: d.targetDate, createdAt: nowIso(), completed: false });
+        await saveGoal({ id: newId(), name: d.goalName.trim(), kind: d.goalKind, targetAmount: typed, currentAmount: 0, targetDate: d.targetDate, createdAt: nowIso(), completed: false });
         return;
       }
       if (d.kind === 'contribution' && d.goalId) {
-        await contributeToGoal(d.goalId, amount, { logTransfer: true, occurredAt: d.date, rawInput: d.raw, accountId: d.accountId });
-        out += amount;
+        await contributeToGoal(d.goalId, typed, { logTransfer: true, occurredAt: d.date, rawInput: d.raw, accountId: d.accountId });
+        out += typed;
         return;
       }
-      await addTransaction({ amount, type: d.type, categoryId: d.categoryId, note: d.note.trim() || null, rawInput: d.raw, occurredAt: d.date, ...(d.accountId ? { accountId: d.accountId } : null) });
+      // Paid in another currency: saved as what it came to, with what was paid riding along.
+      const code = paidIn(d);
+      const came = code ? convert(typed, rateOf(d), home) : null;
+      if (code && came == null) throw new Error(t.cameToMissing(home));
+      const amount = came ?? typed;
+      await addTransaction({ amount, type: d.type, categoryId: d.categoryId, note: d.note.trim() || null, rawInput: d.raw, occurredAt: d.date, ...(d.accountId ? { accountId: d.accountId } : null), ...(code ? { origAmount: typed, origCurrency: code } : null) });
       if (d.categoryId && d.categoryId !== d.originalCategoryId && d.raw) await learnCategory(d.raw, d.categoryId);
       if (d.type === 'income') inc += amount; else out += amount;
       if (d.type === 'expense' && (!biggest || amount > biggest.amount)) biggest = { amount, type: d.type, categoryId: d.categoryId, note: d.note.trim() || null, occurredAt: d.date };
@@ -156,6 +184,7 @@ export function MultiConfirmationCard({ results, onDone, onCancel }: { results: 
         await saveOne(drafts[i], amounts[i] as number);
         savedKeys.add(drafts[i].key);
       }
+      for (const f of foreign) if (f.rate != null) rememberRate(f.code, f.rate).catch(() => {});
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       if (blocked) notify(t.notificationsNeeded, blocked === 'unsupported' ? t.remindersUnsupported : blocked === 'failed' ? t.reminderNotArmed : t.notificationsNeededBody);
       onDone(t.toastLoggedMany(drafts.length, out > 0 ? money(out, { compact: true }) : null, inc > 0 ? money(inc, { compact: true }) : null), biggest ? await personaLineForTransaction(biggest, t) : null);
@@ -183,6 +212,13 @@ export function MultiConfirmationCard({ results, onDone, onCancel }: { results: 
       <Text variant="muted" style={{ marginTop: spacing.xs, marginBottom: spacing.md }}>{t.multiIntro}</Text>
 
       <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled">
+        {/* First on the card, so the one question about another currency is seen before Save all. */}
+        {foreign.map((f) => (
+          <View key={f.code} style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text variant="body" style={{ fontWeight: '600', marginBottom: spacing.xs }}>{formatMoney(f.paid, f.code, { format: locale.format })}</Text>
+            <CameToField home={home} currency={f.code} rate={f.rate} value={f.text} onChangeText={(v) => { setCameTo((c) => ({ ...c, [f.code]: v })); setError(null); }} style={{ marginBottom: spacing.xs }} />
+          </View>
+        ))}
         {drafts.map((d, i) => {
           const category = categories.find((c) => c.id === d.categoryId) ?? null;
           const goal = d.goalId ? goals.find((g) => g.id === d.goalId) : null;
@@ -198,7 +234,7 @@ export function MultiConfirmationCard({ results, onDone, onCancel }: { results: 
                 </Pressable>
               </Row>
               {d.kind !== 'reminder' ? <Field
-                label={d.kind === 'goal' ? t.targetAmount : t.amount}
+                label={d.kind === 'goal' ? t.targetAmount : paidIn(d) ? t.amountIn(paidIn(d) as string) : t.amount}
                 value={d.amountText}
                 onChangeText={(v) => update(i, { amountText: v })}
                 keyboardType="decimal-pad"

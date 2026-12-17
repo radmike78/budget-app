@@ -172,7 +172,7 @@ Free to install, the whole app for 30 days, then one one-time purchase through t
 
 Everything in the v1 must-have list is implemented, in eight languages: voice + text entry, Tier 1 parser with learning, confirmation card, default + custom categories with optional limits and roll-over, an optional overall plan, budgeting by calendar month or by payday, undo after removing an entry, an optional voice that talks back (English), recurring entries, monthly overview, goals with plain-language pace, CSV/summary/JSON/encrypted export and restore, full offline operation, onboarding without sign-up, light/dark theme, optional daily reminder. Tier 2 assist is implemented behind an opt-in.
 
-Not built (v1.5 candidates): multi-currency entries, an iOS widget (the Android one is `plugins/withLeftWidget.js`). The non-English copy was written in one pass and should get a native-speaker review before release.
+Not built (v1.5 candidates): an iOS widget (the Android one is `plugins/withLeftWidget.js`), live exchange rates (by design: the app calls no server, so the person says what a payment came to). The non-English copy was written in one pass and should get a native-speaker review before release.
 
 Verified in this environment: unit tests, TypeScript, and a Metro/Hermes bundle. Not verified here: running on a physical device or simulator (no macOS/Android toolchain in the build container). Do that first with `npx expo run:ios` / `run:android`, and test voice on a real device since simulators have no on-device recognizer.
 

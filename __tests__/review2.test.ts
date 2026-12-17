@@ -86,12 +86,23 @@ describe('a currency said out loud that is not the app’s', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { DEFAULT_CATEGORIES } = require('@/lib/defaultCategories') as typeof import('@/lib/defaultCategories');
   const ctx = (currency: string, language = 'en') => ({ categories: DEFAULT_CATEGORIES, goals: [], keywordMap: {}, today: '2026-10-17', language, currency });
-  it('gets a hint, keeps the number, and says nothing when the currency matches or is ambiguous', () => {
-    expect(parseInput('20 euros groceries', ctx('USD'))).toMatchObject({ amount: 20, hints: expect.arrayContaining(['hint.currencyDiffers']) });
-    expect(parseInput('20 euros groceries', ctx('EUR')).hints).not.toContain('hint.currencyDiffers');
-    expect(parseInput('20 dollars groceries', ctx('EUR')).hints).not.toContain('hint.currencyDiffers');
-    expect(parseInput('ランチに1200円使った', ctx('USD', 'ja')).hints).toContain('hint.currencyDiffers');
-    expect(parseInput('ランチに1200円使った', ctx('JPY', 'ja')).hints).not.toContain('hint.currencyDiffers');
-    expect(parseInput('spent 12 on lunch', ctx('USD')).hints).not.toContain('hint.currencyDiffers');
+  it('is carried on the entry with the number as said, and nothing is carried when it is the app’s own', () => {
+    expect(parseInput('20 euros groceries', ctx('USD'))).toMatchObject({ amount: 20, currency: 'EUR' });
+    expect(parseInput('20 euros groceries', ctx('EUR')).currency).toBeUndefined();
+    // "dollars" into a budget that is not kept in any dollar is US dollars; into a dollar budget it is the app's own.
+    expect(parseInput('20 dollars groceries', ctx('EUR'))).toMatchObject({ amount: 20, currency: 'USD' });
+    expect(parseInput('20 dollars groceries', ctx('CAD')).currency).toBeUndefined();
+    expect(parseInput('$20 groceries', ctx('USD')).currency).toBeUndefined();
+    // A bare "$" is pesos in a peso budget.
+    expect(parseInput('$200 tacos', ctx('MXN')).currency).toBeUndefined();
+    expect(parseInput('20 dólares de comida', ctx('MXN', 'es'))).toMatchObject({ amount: 20, currency: 'USD' });
+    expect(parseInput('ランチに20ドル', ctx('JPY', 'ja'))).toMatchObject({ amount: 20, currency: 'USD' });
+    expect(parseInput('점심에 20달러', ctx('KRW', 'ko'))).toMatchObject({ amount: 20, currency: 'USD' });
+    expect(parseInput('午饭20美元', ctx('CNY', 'zh'))).toMatchObject({ amount: 20, currency: 'USD' });
+    expect(parseInput('ランチに1200円使った', ctx('USD', 'ja'))).toMatchObject({ amount: 1200, currency: 'JPY' });
+    expect(parseInput('ランチに1200円使った', ctx('JPY', 'ja')).currency).toBeUndefined();
+    expect(parseInput('spent 12 on lunch', ctx('USD')).currency).toBeUndefined();
+    // The old hint said the number was kept in the app's currency; the card now asks what it came to instead.
+    expect(parseInput('20 euros groceries', ctx('USD')).hints).not.toContain('hint.currencyDiffers');
   });
 });

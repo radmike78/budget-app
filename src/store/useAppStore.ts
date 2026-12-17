@@ -26,6 +26,7 @@ import { askForReview } from '@/lib/storeReview';
 import { offersPhoneRestore, readPhoneBackup, shouldWritePhoneBackup, wrapPhoneBackup } from '@/lib/phoneBackup';
 import { deletePhoneBackupFile, phoneBackupSupported, readPhoneBackupFile, writePhoneBackupFile } from '@/lib/phoneBackupFile';
 import { leftWidget } from '@/lib/leftWidget';
+import { origFields, otherCurrency, readRates, validRate, withRate, type Rates } from '@/lib/fx';
 import { deleteLeftWidgetFile, leftWidgetSupported, writeLeftWidgetFile } from '@/lib/leftWidgetFile';
 import { earlierDay, firstDayNeedsReset, licenseFrom, type License, trialRestartsForBuild } from '@/lib/trial';
 import { onUnlocked, readStore, recordTrialStart, restore as restoreFromStore } from '@/lib/purchases';
@@ -165,6 +166,14 @@ interface AppState {
   setPhoneBackup: (on: boolean) => Promise<void>;
   /** Rewrites the copy when it is due; `leaving` is the app going to the background. */
   syncPhoneBackup: (leaving?: boolean) => Promise<void>;
+  /**
+   * Entries in another currency: the one new entries are in while travelling (null: the app's own), and the rates
+   * the person's own entries implied, kept on the phone (`src/lib/fx.ts`). Never fetched from anywhere.
+   */
+  fx: { away: string | null; rates: Rates };
+  rememberRate: (code: string, rate: number) => Promise<void>;
+  forgetRate: (code: string) => Promise<void>;
+  setAwayCurrency: (code: string | null) => Promise<void>;
   /** Rewrites the few words the Android home-screen widget shows, when they changed. */
   syncLeftWidget: () => Promise<void>;
   /** Brings back the copy that came with the phone's backup; answers how many entries it held. */
@@ -321,6 +330,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   accountMoves: [],
   accountBalances: {},
   phoneBackup: { supported: phoneBackupSupported, enabled: false, writtenAt: null, found: null, offer: false },
+  fx: { away: null, rates: {} },
 
   // A start that hung (the database never opened) is forgotten so Try again starts from the beginning.
   resetInit: () => {
@@ -378,6 +388,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     const keywordMap: Record<string, string> = {};
     for (const k of keywords) keywordMap[k.word] = k.categoryId;
     const [accounts, accountMoves, accountSums] = await Promise.all([repo.allAccounts(db), repo.allAccountMoves(db), repo.accountTotals(db)]);
+    const [ratesText, awayText] = await Promise.all([repo.getAppState(db, 'fx.rates'), repo.getAppState(db, 'fx.away')]);
+    const fx = { away: otherCurrency(awayText, settings.currency), rates: readRates(ratesText, settings.currency) };
     // Periods can change shape when the setting or the income rules change; the shown period is re-derived from its first day.
     const period = periodContaining(settings.budgetPeriod, rules, get().period.start);
     const stats = await repo.periodStats(db, period);
@@ -406,7 +418,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       review = periodReview(lastStats, beforeStats.expenses > 0 || beforeStats.income > 0 ? beforeStats : null);
     }
     if (run !== refreshRun) return;
-    set({ settings, categories, goals, rules, keywords, keywordMap, recent, period, stats, lifetime, reminders, debts, imports, fingerprints, carryovers, carry, recap, review, frequent, accounts, accountMoves, accountBalances: accountBalances(accounts, accountSums, accountMoves) });
+    set({ fx, settings, categories, goals, rules, keywords, keywordMap, recent, period, stats, lifetime, reminders, debts, imports, fingerprints, carryovers, carry, recap, review, frequent, accounts, accountMoves, accountBalances: accountBalances(accounts, accountSums, accountMoves) });
     get().syncLeftWidget().catch(() => {});
   },
 
@@ -426,7 +438,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     // With accounts, an entry that names none goes to the default one; `null` is the person saying "no account".
     const accounts = get().accounts;
     const accountId = input.accountId === undefined ? defaultAccount(accounts)?.id ?? null : input.accountId && accounts.some((a) => a.id === input.accountId) ? input.accountId : null;
-    const t: Transaction = { ...input, accountId, amount: toCurrencyUnits(input.amount, get().settings?.currency ?? 'USD'), note: input.note ? redactSensitive(input.note) || null : null, rawInput: input.rawInput ? redactSensitive(input.rawInput) || null : null, id: newId(), createdAt: nowIso(), isRecurringInstance: false, recurringRuleId: null };
+    const home = get().settings?.currency ?? 'USD';
+    const t: Transaction = { ...input, ...origFields(input.origAmount, input.origCurrency, home), accountId, amount: toCurrencyUnits(input.amount, home), note: input.note ? redactSensitive(input.note) || null : null, rawInput: input.rawInput ? redactSensitive(input.rawInput) || null : null, id: newId(), createdAt: nowIso(), isRecurringInstance: false, recurringRuleId: null };
     await repo.insertTransaction(db, t);
     set({ lastSavedId: t.id });
     await get().refresh();
@@ -436,7 +449,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   updateTransaction: async (t) => {
     const db = await getDb();
     const before = await repo.getTransaction(db, t.id);
-    await repo.updateTransaction(db, { ...t, amount: toCurrencyUnits(t.amount, get().settings?.currency ?? 'USD'), note: t.note ? redactSensitive(t.note) || null : null });
+    const home = get().settings?.currency ?? 'USD';
+    await repo.updateTransaction(db, { ...t, ...origFields(t.origAmount, t.origCurrency, home), amount: toCurrencyUnits(t.amount, home), note: t.note ? redactSensitive(t.note) || null : null });
     // "Actually it was 50" on a transfer to a goal changes what the goal holds by the same amount.
     if (before?.goalId) await moveGoal(db, before.goalId, t.amount - before.amount);
     await get().refresh();
@@ -780,6 +794,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (patch.appLockEnabled !== undefined && patch.appLockEnabled !== current.appLockEnabled) get().rearmReminders(true).catch(() => {});
     // The widget's words follow the lock, the language and the currency; a change of period or plan refreshes below.
     get().syncLeftWidget().catch(() => {});
+    // Rates were given against the old currency, and the trip's currency may now be the person's own.
+    if (patch.currency !== undefined && patch.currency !== current.currency) set({ fx: { away: otherCurrency(get().fx.away, next.currency), rates: readRates(await repo.getAppState(db, 'fx.rates'), next.currency) } });
     // The period shape or the overall plan changed: the shown period and its totals follow.
     if (patch.budgetPeriod !== undefined || patch.overallLimit !== undefined) {
       set({ period: periodContaining(next.budgetPeriod, get().rules, today()) });
@@ -934,6 +950,31 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
     set({ phoneBackup: { supported: true, enabled: true, writtenAt: null, found: null, offer: false } });
     await get().syncPhoneBackup();
+  },
+
+  rememberRate: async (code, rate) => {
+    const home = get().settings?.currency ?? 'USD';
+    if (!otherCurrency(code, home) || !validRate(rate)) return;
+    const db = await getDb();
+    const text = withRate(get().fx.rates, home, code, rate);
+    await repo.setAppState(db, 'fx.rates', text);
+    set({ fx: { ...get().fx, rates: readRates(text, home) } });
+  },
+
+  forgetRate: async (code) => {
+    const home = get().settings?.currency ?? 'USD';
+    const db = await getDb();
+    const text = withRate(get().fx.rates, home, code, null);
+    await repo.setAppState(db, 'fx.rates', text);
+    set({ fx: { ...get().fx, rates: readRates(text, home) } });
+  },
+
+  setAwayCurrency: async (code) => {
+    const home = get().settings?.currency ?? 'USD';
+    const away = otherCurrency(code, home);
+    const db = await getDb();
+    await repo.setAppState(db, 'fx.away', away ?? '');
+    set({ fx: { ...get().fx, away } });
   },
 
   syncLeftWidget: async () => {
