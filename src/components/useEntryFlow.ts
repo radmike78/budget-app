@@ -17,6 +17,8 @@ import { getDb } from '@/db/database';
 import { getTransaction, latestSavedTransaction, queryTransactions, recentlySavedTransactions } from '@/db/repositories';
 import { getLocale } from '@/i18n';
 import { CURRENCIES } from '@/lib/money';
+import { impliedRate, otherCurrency } from '@/lib/fx';
+import { homeCurrencySaid } from '@/parser/currencyHint';
 import { answerAfford, answerQuestion, answerRemaining, answerTop, compareRanges, periodRange, answerBiggest, findGoalByWords, totalOwed, selectRules, dueWithin, rulesSummary, savedTotal, averageOf, countOf } from '@/lib/questions';
 import { compareWeeks } from '@/lib/recap';
 import { totalBalance } from '@/lib/accounts';
@@ -43,6 +45,12 @@ export interface HistoryLink {
   sort?: 'date' | 'type' | 'amount';
   search?: string;
   categoryId?: string;
+}
+
+/** The trip's currency for this sentence, or null: none is set, or the sentence names the person's own. */
+function awayFor(text: string, home: string): string | null {
+  const away = otherCurrency(useAppStore.getState().fx.away, home);
+  return away && !homeCurrencySaid(text, home, away) ? away : null;
 }
 
 /**
@@ -295,10 +303,12 @@ export function useEntryFlow() {
     }
     setAnswer(null);
     setPendingMany(null);
+    const paidIn = tx.origAmount != null ? otherCurrency(tx.origCurrency, useAppStore.getState().settings?.currency ?? 'USD') : null;
     setPending({
       kind: 'transaction',
       raw: result.raw,
-      amount: fix.amount ?? tx.amount,
+      // An entry paid in another currency opens the way it was said: "make that 14" is 14 of what was paid.
+      ...(paidIn ? { amount: fix.amount ?? tx.origAmount ?? tx.amount, currency: paidIn, rate: impliedRate(tx.origAmount, tx.amount) ?? undefined } : { amount: fix.amount ?? tx.amount }),
       type: catKind ?? tx.type,
       typeConfidence: 1,
       categoryId: fix.categoryId ?? tx.categoryId,
@@ -390,7 +400,10 @@ export function useEntryFlow() {
     const catLabel = (id: string | null) => (id ? categoryName(categories.find((c) => c.id === id) ?? ({ id, name: id } as never), t) : '');
     const ruleNames = rules.map((r) => (r.note || catLabel(r.categoryId)).toLowerCase().trim()).filter(Boolean);
     const ctx = { categories, goals, keywordMap, today: today(), nowTime, language, categoryLabels: t.categoryNames, currency: settings?.currency, ruleNames, accounts: useAppStore.getState().accounts.map((a) => ({ id: a.id, name: a.name })) };
-    return { entries: parseEntries(stripCardNumbers(text), ctx), ctx, categories, goals, settings, language, catLabel };
+    // On a trip (Settings → Other currencies) an entry that names no currency is in the trip's.
+    const away = awayFor(text, settings?.currency ?? 'USD');
+    const entries = parseEntries(stripCardNumbers(text), ctx).map((e) => (away && (e.kind === 'transaction' || e.kind === 'unknown') && !e.currency ? { ...e, currency: away } : e));
+    return { entries, ctx, categories, goals, settings, language, catLabel };
   }, [t]);
 
   const submitInner = useCallback(async (raw: string, source: EntrySource = 'typed') => {
@@ -403,7 +416,9 @@ export function useEntryFlow() {
       setPendingMany(null);
       if (useAppStore.getState().license?.state === 'ended') { setPending(null); setBlocked(true); return; }
       setBlocked(false);
-      setPending(receipt);
+      // A receipt on a trip is in the trip's currency; its "$" says nothing about which dollar or peso.
+      const tripCurrency = otherCurrency(useAppStore.getState().fx.away, useAppStore.getState().settings?.currency ?? 'USD');
+      setPending(tripCurrency ? { ...receipt, currency: tripCurrency } : receipt);
       return;
     }
     const text = cleanEntry(raw);

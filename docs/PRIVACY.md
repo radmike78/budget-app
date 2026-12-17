@@ -37,6 +37,11 @@ If you put a receipt's text into the app (with your keyboard's text scanner, or
 by pasting it), the app keeps the total, the shop's name and the date as an
 entry and discards the rest. The app itself never uses the camera.
 
+If you log something you paid in another currency, you tell the app what it
+came to in your own. The app keeps the rate those two amounts imply on your
+device and uses it to fill in the next entry. It never looks an exchange rate
+up anywhere.
+
 On Android you can add a widget to your home screen that shows what is left to
 spend. It shows that one number where anyone looking at your unlocked phone can
 see it, so it is there only if you add it, and with the app lock on it shows no

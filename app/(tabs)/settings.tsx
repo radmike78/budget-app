@@ -42,6 +42,7 @@ export default function SettingsScreen() {
   const deleteSnapshot = useAppStore((s) => s.deleteSnapshot);
   const [restoringSnapshot, setRestoringSnapshot] = useState(false);
   const keywords = useAppStore((s) => s.keywords);
+  const away = useAppStore((s) => s.fx.away);
   const rules = useAppStore((s) => s.rules);
   const voiceSummary = useVoiceSummary();
   const [showCurrency, setShowCurrency] = useState(false);
@@ -151,6 +152,7 @@ export default function SettingsScreen() {
       <SectionTitle>{t.preferences}</SectionTitle>
       <ListItem title={t.language} subtitle={languageLabel} onPress={() => setShowLanguage(true)} />
       <ListItem title={t.currency} subtitle={`${currencyInfo(settings.currency).name} (${settings.currency})`} onPress={() => setShowCurrency(true)} />
+      <ListItem title={t.otherCurrencies} subtitle={away ? t.otherCurrenciesOn(away) : t.otherCurrenciesOff} onPress={() => router.push('/settings/currencies')} />
       <Card style={{ marginBottom: spacing.sm }}>
         <Text variant="label" style={{ marginBottom: spacing.sm }}>{t.appearance}</Text>
         <Segmented<ThemeSetting> value={settings.theme} onChange={(theme) => updateSettings({ theme })} options={[{ value: 'system', label: t.themeSystem }, { value: 'light', label: t.themeLight }, { value: 'dark', label: t.themeDark }]} />

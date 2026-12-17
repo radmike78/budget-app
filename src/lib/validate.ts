@@ -166,6 +166,15 @@ const money = (v: unknown, what: string): number => {
   if (!Number.isFinite(n) || n < 0 || n > MAX_AMOUNT) fail(`${what} amount`);
   return Math.round(n * 100) / 100;
 };
+/** What an entry paid in another currency keeps: a positive amount and a three-letter code other than the file's own, or nothing. */
+const origPair = (amount: unknown, code: unknown, home: string): { origAmount: number | null; origCurrency: string | null } => {
+  if (amount == null && code == null) return { origAmount: null, origCurrency: null };
+  if (typeof code !== 'string' || !/^[A-Z]{3}$/.test(code)) fail('transaction original currency');
+  const n = money(amount, 'transaction original');
+  if (!(n > 0)) fail('transaction original amount');
+  // Half a pair, or the file's own currency, says nothing worth keeping.
+  return code === home ? { origAmount: null, origCurrency: null } : { origAmount: n, origCurrency: code as string };
+};
 const bool = (v: unknown): boolean => v === true || v === 1 || v === '1' || v === 'true';
 const day = (v: unknown, what: string): string => (typeof v === 'string' && DATE_RE.test(v) && isValidDateString(v) ? v : fail(`${what} date`));
 const optDay = (v: unknown, what: string): string | null => (v == null || v === '' ? null : day(v, what));
@@ -198,6 +207,7 @@ export function validateBackup(payload: unknown, now: string): ValidBackupData {
   if (typeof o.version !== 'number' || !Number.isInteger(o.version) || o.version < 1 || o.version > 10) fail('version');
   const s = o.settings;
   assertObj(s, 'settings');
+  const homeCurrency = typeof s.currency === 'string' && /^[A-Z]{3}$/.test(s.currency) ? s.currency : 'USD';
 
   const categories: Category[] = [];
   const seenCat = new Set<string>();
@@ -366,6 +376,7 @@ export function validateBackup(payload: unknown, now: string): ValidBackupData {
       importId: importId && seenImport.has(importId) ? importId : null,
       goalId: optId(raw.goalId, 'transaction goal'),
       accountId: accountRef(raw.accountId, 'transaction account'),
+      ...origPair(raw.origAmount, raw.origCurrency, homeCurrency),
     });
   }
 
@@ -449,7 +460,7 @@ export function validateBackup(payload: unknown, now: string): ValidBackupData {
   const hour = typeof s.reminderHour === 'number' && Number.isInteger(s.reminderHour) && s.reminderHour >= 0 && s.reminderHour <= 23 ? s.reminderHour : 20;
   const balanceRaw = s.startingBalance == null ? NaN : Number(s.startingBalance);
   const settings: Settings = {
-    currency: typeof s.currency === 'string' && /^[A-Z]{3}$/.test(s.currency) ? s.currency : 'USD',
+    currency: homeCurrency,
     theme,
     lastBackupAt: typeof s.lastBackupAt === 'string' && ISO_RE.test(s.lastBackupAt) ? s.lastBackupAt : null,
     startingBalance: Number.isFinite(balanceRaw) && Math.abs(balanceRaw) <= MAX_AMOUNT ? Math.round(balanceRaw * 100) / 100 : null,

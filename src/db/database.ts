@@ -214,6 +214,11 @@ const MIGRATIONS: string[] = [
   `
   CREATE INDEX IF NOT EXISTS idx_transactions_created ON transactions(created_at);
   CREATE INDEX IF NOT EXISTS idx_transactions_account ON transactions(account_id, type, amount) WHERE account_id IS NOT NULL;
+  `,  // v19: an entry paid in another currency keeps what was paid and in which currency. `amount` stays in the
+  // app's own currency (converted with the rate the person gave), so no total or plan has to know about this.
+  `
+  ALTER TABLE transactions ADD COLUMN orig_amount REAL;
+  ALTER TABLE transactions ADD COLUMN orig_currency TEXT;
   `,
 ];
 

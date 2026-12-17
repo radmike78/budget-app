@@ -37,6 +37,7 @@ OnlyBudget trouve le montant, s’il s’agit d’une entrée ou d’une sortie,
 - Des comptes facultatifs que vous nommez vous-même (espèces, compte courant, une carte), chacun avec son solde : « déjeuner 12 en espèces », « quel est mon solde ? ». Jamais reliés à une banque
 - Les tickets sans rien taper : scannez le texte avec le clavier de votre téléphone ou collez-le, et l’app repère le total, le magasin et la date
 - Sur Android, un widget sur l’écran d’accueil affiche ce qu’il reste, avec Parler et Écrire à côté. Il n’affiche aucun chiffre tant que le verrouillage de l’app est activé
+- Payer dans une autre devise : dites « 20 dollars de déjeuner », indiquez une fois ce que ça a fait, et le taux reste sur votre téléphone pour la suivante. Un réglage de voyage met chaque nouvelle opération dans cette devise. Aucun taux n’est jamais consulté
 - Des rappels que vous réglez vous-même. L’app ne vous envoie jamais de notification de son propre chef
 - Un historique où chercher, par catégorie, date et type
 - Le verrouillage de l’app par Face ID, Touch ID ou votre code

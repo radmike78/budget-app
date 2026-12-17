@@ -63,7 +63,7 @@ describe('backup round trip', () => {
       { ...tx[0], id: 't4', fingerprint: 'ffffffffffffffff', importId: 'no_such_import' },
     ];
     const full = buildBackup({ settings, categories: DEFAULT_CATEGORIES, transactions: imported, recurringRules: [], goals: [], keywords: [], reminders, debts, imports }, NOW);
-    expect(full.version).toBe(7);
+    expect(full.version).toBe(8);
     // The notification id belongs to the phone that made the backup.
     expect(full.reminders[0].notificationId).toBeNull();
 

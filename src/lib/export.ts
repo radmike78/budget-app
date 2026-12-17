@@ -12,8 +12,9 @@ import { formatMoney } from './money';
  * v3 adds the budget period, the overall plan, category roll-over and its answers.
  * v4 adds the voice and attitude settings, v5 the spoken voice's gender, v6 the accent colour.
  * v7 adds accounts, money moved between them, and the account of an entry or a repeating rule.
+ * v8 adds what an entry paid in another currency was paid in (`origAmount`, `origCurrency`).
  */
-export const BACKUP_VERSION = 7;
+export const BACKUP_VERSION = 8;
 
 export interface BackupPayload {
   app: 'onlybudget';
@@ -48,7 +49,9 @@ export function transactionsToCsv(transactions: Transaction[], categories: Categ
   const byId = new Map(categories.map((c) => [c.id, nameOf(c)]));
   // The account column exists only for people who keep accounts, so the file others already rely on is unchanged.
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
-  const header = ['date', 'type', 'amount', 'category', 'note', 'recurring', 'original_input', 'id', ...(accounts.length ? ['account'] : [])];
+  // So do the two columns for another currency: only when an entry was paid in one.
+  const foreign = transactions.some((t) => t.origAmount != null && !!t.origCurrency);
+  const header = ['date', 'type', 'amount', 'category', 'note', 'recurring', 'original_input', 'id', ...(accounts.length ? ['account'] : []), ...(foreign ? ['paid_amount', 'paid_currency'] : [])];
   const rows = [...transactions]
     .sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : a.occurredAt > b.occurredAt ? 1 : a.createdAt.localeCompare(b.createdAt)))
     .map((t) => [
@@ -61,6 +64,7 @@ export function transactionsToCsv(transactions: Transaction[], categories: Categ
       t.rawInput ?? '',
       t.id,
       ...(accounts.length ? [t.accountId ? accountName.get(t.accountId) ?? '' : ''] : []),
+      ...(foreign ? (t.origAmount != null && t.origCurrency ? [t.origAmount.toFixed(2), t.origCurrency] : ['', '']) : []),
     ].map(csvCell).join(','));
   return [header.join(','), ...rows].join('\n') + '\n';
 }

@@ -11,6 +11,8 @@ import { moneyInputText, parseMoneyInput } from '@/lib/money';
 import { categoryName, useDateFormat, useLocale, useT } from '@/i18n';
 import { AccountPicker, CategoryPicker, DatePicker } from '@/components/pickers';
 import { Button, Field, Row, Screen, Segmented, Text } from '@/components/ui';
+import { CameToField, CurrencyPicker, useCameTo, useOtherCurrencyUsed } from '@/components/OtherCurrency';
+import { impliedRate, otherCurrency } from '@/lib/fx';
 
 export default function EditEntry() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -24,7 +26,14 @@ export default function EditEntry() {
   const remove = useAppStore((s) => s.deleteTransaction);
   const learn = useAppStore((s) => s.learnCategory);
   const [tx, setTx] = useState<Transaction | null>(null);
-  const [amount, setAmount] = useState('');
+  const [amount, setAmountState] = useState('');
+  // Paid in another currency: the amount field holds what was paid, `fx` what it came to (which is what is saved).
+  const fx = useCameTo();
+  const fxUsed = useOtherCurrencyUsed();
+  const rememberRate = useAppStore((s) => s.rememberRate);
+  const [showCurrency, setShowCurrency] = useState(false);
+  const decimalComma = locale.format.decimal === ',';
+  const setAmount = (text: string) => { setAmountState(text); fx.paidChanged(parseMoneyInput(text, decimalComma)); };
   const [type, setType] = useState<TxType>('expense');
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -43,7 +52,11 @@ export default function EditEntry() {
       const found = await getTransaction(db, id);
       // Opened from a stale link there may be nothing to go back to.
       if (!found) { if (router.canGoBack()) router.back(); else router.replace('/'); return; }
-      setTx(found); setAmount(moneyInputText(found.amount, locale.format.decimal === ',')); setType(found.type); setCategoryId(found.categoryId); setNote(found.note ?? ''); setDate(found.occurredAt); setAccountId(found.accountId ?? null);
+      // An entry paid in another currency opens with what was paid, at its own rate.
+      // (Not when the app's currency has since become that one: then the amount is simply the amount.)
+      const paidCode = found.origAmount != null ? otherCurrency(found.origCurrency, useAppStore.getState().settings?.currency ?? 'USD') : null;
+      const paid = paidCode ? found.origAmount ?? null : null;
+      setTx(found); setAmountState(moneyInputText(paid ?? found.amount, locale.format.decimal === ',')); fx.start(paidCode, paid, impliedRate(paid, found.amount)); setType(found.type); setCategoryId(found.categoryId); setNote(found.note ?? ''); setDate(found.occurredAt); setAccountId(found.accountId ?? null);
     })();
   }, [id, router]);
 
@@ -56,12 +69,15 @@ export default function EditEntry() {
   };
 
   const save = async () => {
-    const a = parseMoneyInput(amount, locale.format.decimal === ',');
-    if (a == null || a <= 0) { setError(t.enterAmount); return; }
+    const typed = parseMoneyInput(amount, locale.format.decimal === ',');
+    if (typed == null || typed <= 0) { setError(t.enterAmount); return; }
+    if (fx.currency && (fx.homeAmount == null || fx.homeAmount <= 0)) { setError(t.cameToMissing(fx.home)); return; }
+    const a = fx.currency && fx.homeAmount != null ? fx.homeAmount : typed;
     if (busy) return;
     setBusy(true);
     try {
-      await update({ ...tx, amount: a, type, categoryId, note: note.trim() || null, occurredAt: date, accountId });
+      await update({ ...tx, amount: a, origAmount: fx.currency ? typed : null, origCurrency: fx.currency, type, categoryId, note: note.trim() || null, occurredAt: date, accountId });
+      if (fx.currency) rememberRate(fx.currency, a / typed).catch(() => {});
       if (categoryId && categoryId !== tx.categoryId && tx.rawInput) await learn(tx.rawInput, categoryId);
       if (router.canGoBack()) router.back(); else router.replace('/history');
     } catch (e) {
@@ -88,7 +104,8 @@ export default function EditEntry() {
     <Screen keyboard>
       {tx.rawInput ? <Text variant="small" style={{ marginBottom: spacing.md }}>{t.originally(tx.rawInput)}</Text> : null}
       {tx.isRecurringInstance ? <Text variant="small" style={{ marginBottom: spacing.md }}>{t.recurringInstanceNote}</Text> : null}
-      <Field label={t.amount} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" inputStyle={{ fontSize: 28, fontWeight: '700' }} />
+      <Field label={fx.currency ? t.amountIn(fx.currency) : t.amount} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" inputStyle={{ fontSize: 28, fontWeight: '700' }} />
+      {fx.currency ? <CameToField home={fx.home} currency={fx.currency} rate={fx.rate} value={fx.homeText} onChangeText={(v) => { fx.cameToChanged(v, parseMoneyInput(amount, decimalComma)); setError(null); }} /> : null}
       <View style={{ marginBottom: spacing.lg }}>
         <Segmented value={type} onChange={changeType} options={[{ value: 'expense', label: t.moneyOut }, { value: 'income', label: t.moneyIn }]} />
       </View>
@@ -97,6 +114,7 @@ export default function EditEntry() {
         <Button tone="secondary" small title={category ? `${category.icon ?? ''} ${categoryName(category, t)}`.trim() : t.pickCategory} onPress={() => setShowCat(true)} />
         <Button tone="secondary" small title={friendlyDate(date, today(), fmt)} onPress={() => setShowDate(true)} />
         {accounts.length > 0 ? <Button tone="secondary" small title={accounts.find((a) => a.id === accountId)?.name ?? t.accountNone} accessibilityLabel={`${t.account}: ${accounts.find((a) => a.id === accountId)?.name ?? t.accountNone}`} onPress={() => setShowAccount(true)} /> : null}
+        {fx.currency || fxUsed ? <Button tone="secondary" small title={fx.currency ?? fx.home} accessibilityLabel={t.currencyButton(fx.currency ?? fx.home)} onPress={() => setShowCurrency(true)} /> : null}
       </Row>
       <Field label={t.note} value={note} onChangeText={setNote} maxLength={500} placeholder={t.optional} />
       {error ? <Text variant="small" color={colors.danger} style={{ marginBottom: spacing.sm }}>{error}</Text> : null}
@@ -104,6 +122,7 @@ export default function EditEntry() {
       <View style={{ marginTop: spacing.md }}><Button tone="danger" title={t.removeEntry} onPress={removeEntry} disabled={busy} /></View>
       <CategoryPicker visible={showCat} onClose={() => setShowCat(false)} onPick={(c) => setCategoryId(c.id)} kind={type} selectedId={categoryId} categories={categories} />
       <DatePicker visible={showDate} onClose={() => setShowDate(false)} value={date} onPick={setDate} />
+      <CurrencyPicker visible={showCurrency} onClose={() => setShowCurrency(false)} selected={fx.currency} onPick={(code) => fx.start(code, parseMoneyInput(amount, decimalComma))} />
       <AccountPicker visible={showAccount} onClose={() => setShowAccount(false)} onPick={setAccountId} selectedId={accountId} accounts={accounts} none={t.accountNone} />
     </Screen>
   );

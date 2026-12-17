@@ -7,7 +7,9 @@ import { useAppStore } from '@/store/useAppStore';
 import { notify } from '@/lib/dialogs';
 import { radius, spacing, useTheme } from '@/theme';
 import { friendlyDate, today } from '@/lib/dates';
-import { categoryName, useDateFormat, useMoney, useT } from '@/i18n';
+import { categoryName, useDateFormat, useLocale, useMoney, useT } from '@/i18n';
+import { formatMoney } from '@/lib/money';
+import { otherCurrency } from '@/lib/fx';
 import { Icon, Text } from './ui';
 
 export function TransactionRow({ tx, onPress, showDate = true }: { tx: Transaction; onPress?: () => void; showDate?: boolean }) {
@@ -15,6 +17,8 @@ export function TransactionRow({ tx, onPress, showDate = true }: { tx: Transacti
   const t = useT();
   const money = useMoney();
   const fmt = useDateFormat();
+  const locale = useLocale();
+  const home = useAppStore((s) => s.settings?.currency ?? 'USD');
   const category = useAppStore((s) => s.categories.find((c) => c.id === tx.categoryId));
   const remove = useAppStore((s) => s.deleteTransaction);
   const ref = useRef<SwipeableMethods>(null);
@@ -42,7 +46,11 @@ export function TransactionRow({ tx, onPress, showDate = true }: { tx: Transacti
   );
 
   const title = tx.note || catName || (tx.type === 'income' ? t.moneyIn : t.moneyOut);
-  const subtitleParts = [catName, showDate ? friendlyDate(tx.occurredAt, today(), fmt) : null, tx.isRecurringInstance ? t.repeats : null].filter(Boolean);
+  // Paid in another currency: what was paid sits beside the day; the amount on the right is always the person's own money.
+  const paidCode = tx.origAmount != null ? otherCurrency(tx.origCurrency, home) : null;
+  const paid = paidCode && tx.origAmount != null ? formatMoney(tx.origAmount, paidCode, { format: locale.format }) : null;
+  const subtitleParts = [catName, showDate ? friendlyDate(tx.occurredAt, today(), fmt) : null, paid, tx.isRecurringInstance ? t.repeats : null].filter(Boolean);
+  const spokenParts = [catName, showDate ? friendlyDate(tx.occurredAt, today(), fmt) : null, paid ? t.paidAs(paid) : null, tx.isRecurringInstance ? t.repeats : null].filter(Boolean);
 
   return (
     <ReanimatedSwipeable ref={ref} renderRightActions={renderRight} overshootRight={false} friction={2} rightThreshold={40}>
@@ -50,7 +58,7 @@ export function TransactionRow({ tx, onPress, showDate = true }: { tx: Transacti
           swipe, get the same two actions from the actions menu. */}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${title}, ${tx.type === 'income' ? '+' : '−'}${money(tx.amount)}${subtitleParts.length ? `, ${subtitleParts.join(', ')}` : ''}`}
+        accessibilityLabel={`${title}, ${tx.type === 'income' ? '+' : '−'}${money(tx.amount)}${spokenParts.length ? `, ${spokenParts.join(', ')}` : ''}`}
         accessibilityActions={[...(onPress ? [{ name: 'edit', label: t.edit }] : []), { name: 'delete', label: t.delete }]}
         onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'delete') confirmDelete(); else if (e.nativeEvent.actionName === 'edit') onPress?.(); }}
         onPress={onPress}

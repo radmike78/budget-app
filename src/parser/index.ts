@@ -61,6 +61,13 @@ export interface ParseResult {
   editOf?: Transaction | null;
   /** The account named in the sentence ("with cash"); absent when none was, and the card then offers the default one. */
   accountId?: string;
+  /**
+   * The currency the amount is in when it is not the app's own: said ("20 euros" into a dollar budget), or the one
+   * set for a trip (the app adds that one, not the parser). Only on transactions; the card asks what it came to.
+   */
+  currency?: string;
+  /** The rate the card starts from when it reopens a saved entry paid in another currency: that entry's own. */
+  rate?: number;
   /** 0..1 overall confidence in the parse */
   confidence: number;
   /** True when the app should ask the user to check the result more carefully (or escalate to Tier 2). */
@@ -108,7 +115,6 @@ export const HINT = {
   contributionAmount: 'hint.contributionAmount',
   stillNoAmount: 'hint.stillNoAmount',
   assistUnavailable: 'hint.assistUnavailable',
-  currencyDiffers: 'hint.currencyDiffers',
 } as const;
 
 const WB_START = '(?<![\\p{L}\\p{N}])';
@@ -830,9 +836,9 @@ export function parseInput(input: string, ctx: ParseContext): ParseResult {
     if (amt.multiple && amt.confidence < 0.8) r.hints.push(HINT.multipleNumbers);
     if (r.categoryConfidence < 0.5) r.hints.push(HINT.unsureCategory);
     if (typeConfidence < 0.7) r.hints.push(type === 'expense' ? HINT.assumedExpense : HINT.assumedIncome);
-    // "20 euros on groceries" into a dollar budget: the number is kept as said, and the person is told.
-    const said = ctx.currency ? spokenCurrency(raw) : null;
-    if (said && said !== ctx.currency) r.hints.push(HINT.currencyDiffers);
+    // "20 euros on groceries" into a dollar budget: the number is kept as said, and the card asks what it came to.
+    const said = ctx.currency ? spokenCurrency(raw, ctx.currency) : null;
+    if (said && said !== ctx.currency) r.currency = said;
   }
   r.confidence = Math.max(0, Math.min(1, r.confidence));
   r.needsReview = !r.amount || r.confidence < 0.55;

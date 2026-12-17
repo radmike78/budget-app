@@ -37,6 +37,7 @@ OnlyBudget saca el importe, si el dinero entra o sale, la categoría y la fecha,
 - Cuentas opcionales que nombras tú (efectivo, cuenta corriente, una tarjeta), cada una con su saldo: «almuerzo 12 con efectivo», «¿cuál es mi saldo?». Nunca vinculadas a un banco
 - Tickets sin teclear: escanea el texto con el teclado de tu teléfono o pégalo, y la app saca el total, la tienda y la fecha
 - En Android, un widget en la pantalla de inicio muestra lo que queda, con Hablar y Escribir al lado. No muestra ninguna cifra mientras el bloqueo de la app está activado
+- Pagos en otra moneda: di «20 dólares de comida», indica una vez lo que supuso y el cambio se queda en tu teléfono para el siguiente. Un ajuste de viaje pone cada movimiento nuevo en esa moneda. Nunca se consulta un tipo de cambio
 - Recordatorios que pones tú. La app nunca te avisa por su cuenta
 - Historial con búsqueda, por categoría, fecha y tipo
 - Bloqueo de la app con Face ID, Touch ID o tu código

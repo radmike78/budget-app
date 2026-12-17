@@ -37,6 +37,7 @@ OnlyBudget erkennt den Betrag, ob Geld rein- oder rausgeht, die Kategorie und da
 - Optionale Konten, die du selbst benennst (Bargeld, Girokonto, eine Karte), jedes mit eigenem Stand: „Mittagessen 12 vom Girokonto“, „wie ist mein Kontostand?“. Nie mit einer Bank verbunden
 - Kassenbons ohne Tippen: Text mit der Tastatur deines Telefons scannen oder einfügen, und die App findet Summe, Geschäft und Datum
 - Auf Android zeigt ein Widget auf dem Startbildschirm, was übrig ist, daneben Sprechen und Tippen. Solange die App-Sperre an ist, zeigt es keine Zahl
+- In einer anderen Währung zahlen: Sag „20 Dollar fürs Mittagessen“, trag einmal ein, was es umgerechnet waren, und der Kurs bleibt für den nächsten Eintrag auf deinem Telefon. Eine Reise-Einstellung legt jeden neuen Eintrag in dieser Währung an. Ein Kurs wird nie nachgeschlagen
 - Erinnerungen, die du selbst anlegst. Von sich aus benachrichtigt dich die App nie
 - Durchsuchbarer Verlauf, nach Kategorie, Datum und Art
 - App-Sperre mit Face ID, Touch ID oder deinem Code

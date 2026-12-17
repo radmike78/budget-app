@@ -34,6 +34,13 @@ export interface Transaction {
   goalId?: string | null;
   /** The account the money left or reached, when the person keeps accounts. Null or missing: none. */
   accountId?: string | null;
+  /**
+   * Paid in another currency: what was paid and in which (an ISO code). `amount` is always in the app's own
+   * currency, so every total, plan and answer works as before; these two only remember what the till said.
+   * Both set, or neither.
+   */
+  origAmount?: number | null;
+  origCurrency?: string | null;
 }
 
 /**

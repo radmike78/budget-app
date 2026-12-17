@@ -39,6 +39,7 @@ OnlyBudget works out the amount, whether it's money in or out, the category and 
 - Optional accounts you name yourself (cash, checking, a card), each with its own balance: "lunch 12 with cash", "what's my balance?". Never linked to a bank
 - Receipts without typing: scan the text with your phone's own keyboard or paste it, and the app finds the total, the shop and the date
 - On Android, a home-screen widget shows what is left, with Speak and Type beside it. It shows no number while the app lock is on
+- Paying in another currency: say "20 euros on lunch", tell it once what that came to, and the rate stays on your phone for the next one. A trip setting puts every new entry in that currency. No rate is ever looked up
 - Reminders you set yourself. The app never notifies you on its own
 - Searchable history, by category, date and type
 - An app lock with Face ID, Touch ID or your passcode
