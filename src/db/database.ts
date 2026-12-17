@@ -205,6 +205,16 @@ const MIGRATIONS: string[] = [
   ALTER TABLE transactions ADD COLUMN account_id TEXT;
   ALTER TABLE recurring_rules ADD COLUMN account_id TEXT;
   `,
+  // v18: two indexes for someone with years of entries. "The entry saved last" (fixing by voice, "same again",
+  // the day the app was first used) was a sort of the whole table by created_at, and the accounts' balances a
+  // scan of it after every save. The account index holds only entries that belong to an account, and carries
+  // the type and the amount, so the balances are read from the index alone.
+  // (An index on type and amount was measured and left out: it made the grouped search walk the index and look
+  // every row up, slower than the plain scan it replaced.)
+  `
+  CREATE INDEX IF NOT EXISTS idx_transactions_created ON transactions(created_at);
+  CREATE INDEX IF NOT EXISTS idx_transactions_account ON transactions(account_id, type, amount) WHERE account_id IS NOT NULL;
+  `,
 ];
 
 async function migrate(db: DB): Promise<void> {

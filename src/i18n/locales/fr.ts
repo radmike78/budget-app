@@ -656,6 +656,11 @@ export const fr: LocaleDef = {
     whatWePromise: 'Nos engagements',
     help: 'Aide',
     helpSub: 'Comment dire, taper, demander et corriger.',
+    feedback: 'Dites-nous ce qui n’a pas marché',
+    feedbackSub: 'Ouvre votre app de messagerie avec un brouillon. Rien n’est envoyé tant que vous ne l’envoyez pas.',
+    feedbackSubject: 'Retour sur OnlyBudget',
+    feedbackBody: 'Ce qui s’est passé :\n\nCe que j’attendais :\n\nSi l’app a mal compris quelque chose, la phrase dite ou tapée est ce qui aide le plus.',
+    feedbackNoMail: (address: string): string => `Aucune app de messagerie ne s’est ouverte. Vous pouvez écrire à ${address}.`,
     helpIntro: 'Tout ici fonctionne à la voix ou au clavier. Rien n’est enregistré tant que vous n’avez pas touché Enregistrer sur la carte.',
     helpTopics: [
       ['Ajouter une opération', 'Touchez le micro et dites ce qui s’est passé, ou tapez-le : « dépensé 12 pour le déjeuner », « reçu 2400 de salaire », « essence 40 hier ». Plusieurs d’un coup marchent aussi : « 9,87 chez Starbucks et 58 au restaurant coréen ». Une carte montre ce qui a été compris ; touchez Enregistrer pour le garder. Sous la barre, ce que vous enregistrez le plus souvent est à un geste : la même carte s’ouvre, déjà remplie. Une dépense fréquente ? « La même chose » ou « encore un café » rouvre votre dernière opération correspondante, datée d’aujourd’hui. « Partage 60 entre courses et maison » crée une carte par part.'],

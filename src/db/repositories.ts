@@ -201,9 +201,18 @@ function filterTransactions(q: TransactionQuery): { where: string; params: (stri
   const where: string[] = [];
   const params: (string | number)[] = [];
   if (q.search && q.search.trim()) {
-    where.push("(LOWER(COALESCE(note, '')) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(raw_input, '')) LIKE ? ESCAPE '\\' OR CAST(amount AS TEXT) LIKE ? ESCAPE '\\' OR printf('%.2f', amount) LIKE ? ESCAPE '\\')");
     const like = `%${escapeLike(q.search.trim().toLowerCase())}%`;
-    params.push(like, like, like, like);
+    // LIKE already ignores the case of a to z, which is all that LOWER() changed (SQLite lower-cases only those
+    // letters), and a missing note matches nothing either way: the plain column is the same test, done faster.
+    // An amount is found by its digits ("12.5" finds 12.50). Words with no digit in them cannot match one,
+    // so the two amount tests are left out and every row is read half as often.
+    if (/\d/.test(q.search)) {
+      where.push("(note LIKE ? ESCAPE '\\' OR raw_input LIKE ? ESCAPE '\\' OR CAST(amount AS TEXT) LIKE ? ESCAPE '\\' OR printf('%.2f', amount) LIKE ? ESCAPE '\\')");
+      params.push(like, like, like, like);
+    } else {
+      where.push("(note LIKE ? ESCAPE '\\' OR raw_input LIKE ? ESCAPE '\\')");
+      params.push(like, like);
+    }
   }
   if (q.type) { where.push('type = ?'); params.push(q.type); }
   if (q.categoryId) { where.push('category_id = ?'); params.push(q.categoryId); }

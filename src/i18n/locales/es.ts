@@ -656,6 +656,11 @@ export const es: LocaleDef = {
     whatWePromise: 'Lo que prometemos',
     help: 'Ayuda',
     helpSub: 'Cómo decir, escribir, preguntar y corregir cosas.',
+    feedback: 'Cuéntanos qué salió mal',
+    feedbackSub: 'Abre tu app de correo con un borrador. No se envía nada hasta que tú lo envíes.',
+    feedbackSubject: 'Comentarios sobre OnlyBudget',
+    feedbackBody: 'Qué pasó:\n\nQué esperaba:\n\nSi la app entendió algo mal, lo que más ayuda es la frase que dijiste o escribiste.',
+    feedbackNoMail: (address: string): string => `No se abrió ninguna app de correo. Puedes escribir a ${address}.`,
     helpIntro: 'Todo esto funciona por voz o escribiendo. No se guarda nada hasta que tocas Guardar en la tarjeta.',
     helpTopics: [
       ['Añadir un movimiento', 'Toca el micrófono y di lo que pasó, o escríbelo: "gasté 12 en el almuerzo", "cobré 2400", "gasolina 40 ayer". Varios de una vez también funcionan: "9,87 en Starbucks y 58 en la barbacoa coreana". Una tarjeta muestra lo que se entendió; toca Guardar para conservarlo. Debajo de la barra, lo que más registras está a un toque: se abre la misma tarjeta, ya rellena. ¿Algo que apuntas a menudo? "Lo mismo" u "otro café" abre tu último movimiento parecido con la fecha de hoy. "Divide 60 entre supermercado y casa" crea una tarjeta por parte.'],

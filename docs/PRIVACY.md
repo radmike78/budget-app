@@ -212,6 +212,13 @@ Questions about this policy or about the app:
 
 **[support@mradsoftware.com](mailto:support@mradsoftware.com)**
 
+"Tell us what went wrong" in the app (Settings, and the end of Help) opens your
+own mail app with a draft addressed to us. The app sends nothing itself. The
+draft holds two prompts and one line naming the app's version, the kind of
+phone and the app's language; nothing from your entries is put into it. If you
+send it, we receive your email address and what you wrote, and we use them only
+to answer you and to fix what you describe.
+
 ---
 
 *OnlyBudget is published by MRAD Software Solutions LLC. This

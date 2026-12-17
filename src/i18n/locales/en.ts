@@ -681,6 +681,11 @@ export const en = {
     whatWePromise: 'What we promise',
     help: 'Help',
     helpSub: 'How to say, type, ask and fix things.',
+    feedback: 'Tell us what went wrong',
+    feedbackSub: 'Opens your mail app with a draft. Nothing is sent until you send it.',
+    feedbackSubject: 'OnlyBudget feedback',
+    feedbackBody: 'What happened:\n\nWhat I expected:\n\nIf the app misread something, the sentence you said or typed helps most.',
+    feedbackNoMail: (address: string): string => `No mail app opened. You can write to ${address}.`,
     helpIntro: 'Everything here works by voice or by typing. Nothing new is saved until you tap Save on the card.',
     helpTopics: [
       ['Adding an entry', 'Tap the mic and say what happened, or type it: "spent 12 on lunch", "got paid 2400", "gas 40 yesterday". Several in one breath work too: "9.87 at Starbucks and 58 at Korean BBQ". A card shows what was understood; tap Save to keep it. Under the bar, what you log most often is one tap away: the same card opens, filled in. Something you log often? "Same again" or "another coffee" opens your last matching entry, dated today. "Split 60 between groceries and household" makes one card per part.'],

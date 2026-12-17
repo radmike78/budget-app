@@ -20,6 +20,7 @@ import { clockLabel, friendlyDate, localDay, longDate, today, type DateFormat } 
 import { confirmDialog, notify } from '@/lib/dialogs';
 import { Sheet } from '@/components/pickers';
 import { Button, Card, ListItem, Row, Screen, SectionTitle, Segmented, Spacer, Text } from '@/components/ui';
+import { useFeedback } from '@/components/useFeedback';
 
 function hourLabel(h: number, fmt: Pick<DateFormat, 'hour12'>): string {
   return clockLabel(`${h < 10 ? '0' : ''}${h}:00`, fmt);
@@ -29,6 +30,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
   const t = useT();
+  const sendFeedback = useFeedback();
   const fmt = useDateFormat();
   const languageCode = useLanguageCode();
   const settings = useAppStore((s) => s.settings);
@@ -210,6 +212,7 @@ export default function SettingsScreen() {
       <SectionTitle>{t.about}</SectionTitle>
       {Platform.OS !== 'web' && license ? <ListItem title={t.purchaseRow} subtitle={license.state === 'unlocked' ? t.unlockStatusUnlocked : license.state === 'ended' ? t.unlockStatusEnded : t.unlockStatusTrial(license.daysLeft, longDate(license.endsOn, today(), fmt))} onPress={() => router.push('/settings/unlock')} /> : null}
       <ListItem title={t.help} subtitle={t.helpSub} onPress={() => router.push('/settings/help')} />
+      {sendFeedback ? <ListItem title={t.feedback} subtitle={t.feedbackSub} onPress={sendFeedback} /> : null}
       <ListItem title={t.aboutApp} subtitle={t.aboutSub} onPress={() => router.push('/settings/about')} />
 
       <SectionTitle>{t.eraseEverything}</SectionTitle>

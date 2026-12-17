@@ -656,6 +656,11 @@ export const de: LocaleDef = {
     whatWePromise: 'Unser Versprechen',
     help: 'Hilfe',
     helpSub: 'Wie du sagst, tippst, fragst und korrigierst.',
+    feedback: 'Sag uns, was schiefging',
+    feedbackSub: 'Öffnet deine Mail-App mit einem Entwurf. Nichts wird gesendet, bis du es sendest.',
+    feedbackSubject: 'Rückmeldung zu OnlyBudget',
+    feedbackBody: 'Was passiert ist:\n\nWas ich erwartet habe:\n\nWenn die App etwas falsch verstanden hat, hilft der gesagte oder getippte Satz am meisten.',
+    feedbackNoMail: (address: string): string => `Es hat sich keine Mail-App geöffnet. Du kannst an ${address} schreiben.`,
     helpIntro: 'Alles hier geht per Sprache oder per Tippen. Nichts wird gespeichert, bis du auf der Karte auf Speichern tippst.',
     helpTopics: [
       ['Einen Eintrag hinzufügen', 'Tipp aufs Mikro und sag, was passiert ist, oder tipp es ein: „12 Euro für Mittagessen ausgegeben“, „Gehalt bekommen 2400“, „gestern 40 getankt“. Mehrere auf einmal gehen auch: „9,87 bei Starbucks und 58 beim Koreaner“. Eine Karte zeigt, was verstanden wurde; tipp auf Speichern, um es zu behalten. Unter der Leiste ist das, was du am häufigsten einträgst, einen Tipp entfernt: dieselbe Karte öffnet sich, schon ausgefüllt. Etwas, das du oft einträgst? „Das Gleiche“ oder „noch ein Kaffee“ öffnet deinen letzten passenden Eintrag mit dem heutigen Datum. „Teile 60 auf Lebensmittel und Haushalt“ macht eine Karte pro Teil.'],
