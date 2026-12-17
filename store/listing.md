@@ -38,6 +38,7 @@ OnlyBudget works out the amount, whether it's money in or out, the category and 
 - A voice that talks back, if you want one: a Friend, a Coach or a Roaster adds one line after each entry, in your language. It teases the latte, never you, and says nothing about rent and bills
 - Optional accounts you name yourself (cash, checking, a card), each with its own balance: "lunch 12 with cash", "what's my balance?". Never linked to a bank
 - Receipts without typing: scan the text with your phone's own keyboard or paste it, and the app finds the total, the shop and the date
+- On Android, a home-screen widget shows what is left, with Speak and Type beside it. It shows no number while the app lock is on
 - Reminders you set yourself. The app never notifies you on its own
 - Searchable history, by category, date and type
 - An app lock with Face ID, Touch ID or your passcode

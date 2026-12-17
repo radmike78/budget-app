@@ -36,6 +36,7 @@ OnlyBudget saca el importe, si el dinero entra o sale, la categoría y la fecha,
 - Una voz que te contesta, si quieres: Amigo, Entrenador o Bromista añade una frase después de cada movimiento. Se mete con el café, nunca contigo, y calla ante el alquiler y las facturas
 - Cuentas opcionales que nombras tú (efectivo, cuenta corriente, una tarjeta), cada una con su saldo: «almuerzo 12 con efectivo», «¿cuál es mi saldo?». Nunca vinculadas a un banco
 - Tickets sin teclear: escanea el texto con el teclado de tu teléfono o pégalo, y la app saca el total, la tienda y la fecha
+- En Android, un widget en la pantalla de inicio muestra lo que queda, con Hablar y Escribir al lado. No muestra ninguna cifra mientras el bloqueo de la app está activado
 - Recordatorios que pones tú. La app nunca te avisa por su cuenta
 - Historial con búsqueda, por categoría, fecha y tipo
 - Bloqueo de la app con Face ID, Touch ID o tu código

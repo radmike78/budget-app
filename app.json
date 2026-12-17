@@ -173,6 +173,7 @@
       ],
       "./plugins/withBackupRules",
       "./plugins/withQuickEntry",
+      "./plugins/withLeftWidget",
       [
         "expo-iap",
         {

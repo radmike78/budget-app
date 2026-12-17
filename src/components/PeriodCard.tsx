@@ -2,8 +2,8 @@ import React from 'react';
 import { View } from 'react-native';
 import type { Category, MonthStats, RecurringRule, Settings } from '@/types';
 import { spacing, useTheme } from '@/theme';
-import { daysBetween, longDate } from '@/lib/dates';
-import { safeToSpend } from '@/lib/safeToSpend';
+import { longDate } from '@/lib/dates';
+import { periodHeadline } from '@/lib/headline';
 import { categoryName, useDateFormat, useMoney, useT } from '@/i18n';
 import { SpendBar } from '@/components/SpendBar';
 import { useCountUp } from '@/components/motion';
@@ -27,41 +27,29 @@ export function PeriodCard({ stats, settings, categories, rules, today, onBarPre
   const money = useMoney();
   const fmt = useDateFormat();
   const scale = useTypeScale();
-  const isCurrent = stats.period.start <= today && today <= stats.period.end;
-  const overall = settings.overallLimit != null && settings.overallLimit > 0 ? settings.overallLimit : null;
-  const safe = isCurrent ? safeToSpend(stats, rules, today) : null;
-  const daysLeft = isCurrent ? daysBetween(today, stats.period.end) + 1 : 0;
+  const h = periodHeadline(stats, settings, rules, today);
   const until = longDate(stats.period.end, today, fmt);
 
   // The headline number: what is left of the plan; else what income leaves until the period ends; else what went out.
-  let headline: number;
+  const headline = h.amount;
   let label: string;
   let detail: string | null = null;
-  let tone = colors.text;
-  if (overall) {
-    const remaining = overall - stats.expenses;
-    headline = Math.abs(remaining);
+  const tone = h.kind === 'spent' ? colors.text : h.short ? colors.warn : colors.income;
+  if (h.kind === 'plan' && h.plan != null) {
     // The headline already is the amount, so the label is words only: never the same number twice.
-    label = remaining >= 0 ? t.ofPlanShort(money(overall, { compact: true })) : t.pastPlanLabel(money(overall, { compact: true }));
-    if (remaining >= 0 && daysLeft > 0) detail = t.perDayShort(money(remaining / daysLeft, { compact: true }));
-    tone = remaining >= 0 ? colors.income : colors.warn;
-  } else if (safe) {
-    headline = Math.abs(safe.amount);
+    label = h.short ? t.pastPlanLabel(money(h.plan, { compact: true })) : t.ofPlanShort(money(h.plan, { compact: true }));
+    if (h.perDay != null) detail = t.perDayShort(money(h.perDay, { compact: true }));
+  } else if (h.kind === 'safe' && h.safe) {
     // No plan was set, so income is not "the plan". The shortfall counts the bills still due
     // this period, so when there are any it is "short once they are paid", and only without
     // them is it simply "more than came in".
-    label = safe.amount >= 0 ? t.toSpendUntil(until) : t.shortOfIncome(safe.upcoming > 0);
+    label = h.short ? t.shortOfIncome(h.safe.upcoming > 0) : t.toSpendUntil(until);
     // The bills kept back are named, so "$310 to spend" with $480 in and nothing out is not a puzzle.
-    const parts = [safe.perDay != null ? t.perDayShort(money(safe.perDay, { compact: true })) : null, safe.upcoming > 0 ? t.afterBillsShort(money(safe.upcoming, { compact: true })) : null].filter(Boolean);
+    const parts = [h.perDay != null ? t.perDayShort(money(h.perDay, { compact: true })) : null, h.safe.upcoming > 0 ? t.afterBillsShort(money(h.safe.upcoming, { compact: true })) : null].filter(Boolean);
     if (parts.length) detail = parts.join(' · ');
-    tone = safe.amount >= 0 ? colors.income : colors.warn;
-  } else if (stats.income > 0) {
-    headline = stats.income - stats.expenses;
+  } else if (h.kind === 'left') {
     label = t.leftWord;
-    tone = headline >= 0 ? colors.income : colors.warn;
-    headline = Math.abs(headline);
   } else {
-    headline = stats.expenses;
     label = t.spentLabel;
   }
   const shown = useCountUp(headline);
