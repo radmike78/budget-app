@@ -1,4 +1,4 @@
-import { BIG_AMOUNT, RECENT_WINDOW, flavorFor, personaLine, remember, sampleLine, situationFor, toneFor, wherePhrase, type PersonaEvent, type PersonaPrefs } from '@/lib/personas';
+import { BIG_AMOUNT, RECENT_WINDOW, amountScale, flavorFor, personaLine, personasAvailable, remember, sampleLine, situationFor, toneFor, wherePhrase, type PersonaEvent, type PersonaPrefs } from '@/lib/personas';
 import { FLAVORS_EN, LINES_EN } from '@/lib/personas/lines.en';
 import { contributionEvent, transactionEvent } from '@/lib/personas/context';
 import { DEFAULT_CATEGORIES } from '@/lib/defaultCategories';
@@ -13,9 +13,15 @@ describe('when the voice stays quiet', () => {
   it('plain says nothing, whatever the situation', () => {
     expect(personaLine(spend(), prefs({ voice: 'plain' }), money)).toBeNull();
   });
-  it('speaks English only for now', () => {
-    for (const language of ['es', 'fr', 'de', 'it', 'ja', 'ko', 'zh']) expect(personaLine(spend(), prefs({ language }), money)).toBeNull();
-    expect(personaLine(spend(), prefs({ language: 'en' }), money)).not.toBeNull();
+  it('speaks only the languages its lines were written for', () => {
+    for (const language of ['en', 'es', 'fr', 'de', 'it', 'ja', 'ko', 'zh']) {
+      expect(personasAvailable(language)).toBe(true);
+      expect(personaLine(spend(), prefs({ language }), money)).not.toBeNull();
+    }
+    for (const language of ['pt', 'nl', 'constructor', '__proto__', '']) {
+      expect(personasAvailable(language)).toBe(false);
+      expect(personaLine(spend(), prefs({ language }), money)).toBeNull();
+    }
   });
   it('never jokes about necessities, by id or by name', () => {
     for (const id of ['rent', 'utilities', 'groceries', 'health', 'debt', 'savings', 'other_expense']) {
@@ -187,5 +193,67 @@ describe('events from the store', () => {
   it('a contribution carries the goal after the add', () => {
     const goal: Goal = { id: 'g', name: 'Vegas', kind: 'saving', targetAmount: 1000, currentAmount: 650, targetDate: null, createdAt: '2026-01-01T00:00:00Z', completed: false };
     expect(contributionEvent(50, goal).goal).toEqual({ name: 'Vegas', current: 650, target: 1000 });
+  });
+});
+
+describe('the voices in every language', () => {
+  const LANGS = ['es', 'fr', 'de', 'it', 'ja', 'ko', 'zh'];
+  const VOICES = ['friend', 'coach', 'roaster'] as const;
+  const ATTITUDES = ['nice', 'playful', 'spicy'] as const;
+  const events: PersonaEvent[] = [
+    spend({ plan: null, spent: 0 }),
+    spend(),
+    spend({ spent: 140 }),
+    spend({ note: 'Netflix', categoryId: 'subscriptions', categoryName: 'Abos' }),
+    spend({ note: null, categoryId: null, categoryName: null, plan: null, spent: 0 }),
+    { ...spend({ plan: null, spent: 0 }), type: 'income', categoryId: 'salary', categoryName: 'Salary', note: 'Pay', amount: 2000 },
+    { kind: 'contribution', amount: 50, type: 'expense', categoryId: null, categoryName: null, note: null, plan: null, spent: 0, overallPlan: null, overallSpent: 0, goal: { name: 'Japan', current: 450, target: 3000 } },
+  ];
+
+  it.each(LANGS)('%s: every line fills completely, whatever the entry, and says the amount or the place', (language) => {
+    for (const voice of VOICES) for (const attitude of ATTITUDES) for (const e of events) {
+      // Walk the whole pool: each pick is kept out of the next ones until none is fresh.
+      let recent: string[] = [];
+      const seen = new Set<string>();
+      for (let i = 0; i < 40; i += 1) {
+        const line = personaLine(e, prefs({ voice, attitude, language }), money, recent, first);
+        expect(line).not.toBeNull();
+        if (seen.has(line!.key)) break;
+        seen.add(line!.key);
+        recent = [...recent, line!.key];
+        expect(line!.text).not.toMatch(/[{}]|undefined|null|NaN/);
+        expect(line!.text.trim().length).toBeGreaterThan(3);
+      }
+      expect(seen.size).toBeGreaterThanOrEqual(8);
+    }
+  });
+
+  it('knows a coffee and a delivery in each language, by the language\'s own words', () => {
+    const cases: [string, string, string][] = [
+      ['es', 'café con leche', 'Glovo'], ['fr', 'café crème', 'Deliveroo'], ['de', 'Kaffee', 'Lieferando'], ['it', 'cappuccino', 'Glovo'],
+      ['ja', 'スタバ', '出前'], ['ko', '아메리카노', '배달'], ['zh', '瑞幸咖啡', '外卖'],
+    ];
+    for (const [language, coffee, delivery] of cases) {
+      expect([language, flavorFor({ type: 'expense', note: coffee, categoryId: 'dining' }, language)]).toEqual([language, 'coffee']);
+      expect([language, flavorFor({ type: 'expense', note: delivery, categoryId: 'dining' }, language)]).toEqual([language, 'delivery']);
+      expect([language, flavorFor({ type: 'expense', note: 'xyz', categoryId: 'dining' }, language)]).toEqual([language, 'restaurant']);
+    }
+    // A word is a whole word: "cafetera" is a coffee maker bought in a shop, not a coffee.
+    expect(flavorFor({ type: 'expense', note: 'cafetera', categoryId: 'shopping' }, 'es')).toBe('shopping');
+  });
+
+  it('a big amount is big in the currency\'s own numbers', () => {
+    expect(amountScale('USD')).toBe(1);
+    expect(amountScale('JPY')).toBe(100);
+    expect(amountScale('KRW')).toBe(1000);
+    expect(amountScale('constructor')).toBe(1);
+    const recentNone: string[] = [];
+    // 3,000 yen at a café is an ordinary lunch: the roaster may still be spicy. 60,000 yen is talked to nicely.
+    const small = personaLine(spend({ amount: 3000, plan: 15000, spent: 10700 }), prefs({ language: 'ja', scale: amountScale('JPY') }), money, recentNone, first);
+    const big = personaLine(spend({ amount: 60000, plan: 150000, spent: 107000 }), prefs({ language: 'ja', scale: amountScale('JPY') }), money, recentNone, first);
+    expect(small!.key).toContain(':spicy:');
+    expect(big!.key).toContain(':nice:');
+    // Without the scale, the old rule: 3,000 of anything was big.
+    expect(personaLine(spend({ amount: 3000, plan: 15000, spent: 10700 }), prefs({ language: 'ja' }), money, recentNone, first)!.key).toContain(':nice:');
   });
 });

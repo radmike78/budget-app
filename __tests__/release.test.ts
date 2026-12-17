@@ -137,8 +137,8 @@ describe('help topics on the web build', () => {
       expect(l.s.helpTopics[20][1]).toContain('{scheme}://speak');
       expect(l.s.helpTopics[20][1]).not.toMatch(/onlybudget:\/\//i);
     }
-    // The talking voices exist in English only, and so does their topic.
+    // The talking voices' topic is shown only where the voices have lines.
     expect(en[13][0]).toBe('A voice that talks back');
-    expect(read('app/settings/help.tsx')).toMatch(/ENGLISH_ONLY_TOPICS = new Set\(\[13\]\)/);
+    expect(read('app/settings/help.tsx')).toMatch(/VOICE_TOPICS = new Set\(\[13\]\)/);
   });
 });

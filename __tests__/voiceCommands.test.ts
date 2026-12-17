@@ -31,7 +31,7 @@ describe('spoken voice commands', () => {
       expect(parseVoiceCommand(text)).toBeNull();
     }
   });
-  it('becomes a command result in the parser, English only, and never an entry', () => {
+  it('becomes a command result in the parser, in the words of the app\'s language, and never an entry', () => {
     const [r] = parseEntries('switch to the coach', ctx());
     expect(r.kind).toBe('command');
     expect(r.command).toEqual({ voice: 'coach' });
@@ -39,10 +39,40 @@ describe('spoken voice commands', () => {
     expect(parseEntries('switch to the coach', ctx('es'))[0].kind).not.toBe('command');
     expect(parseEntries('spent 12 on lunch with a friend', ctx())[0].kind).not.toBe('command');
   });
-  it('has a greeting for every voice, in English only', () => {
+  it.each([
+    ['es', 'cambia al entrenador', { voice: 'coach' }], ['es', 'pon la voz del bromista', { voice: 'roaster' }], ['es', 'voz masculina', { gender: 'male' }],
+    ['es', 'voz normal', { voice: 'plain' }], ['es', 'sin bromas', { voice: 'plain' }], ['es', 'sé más amable', { attitude: 'nice' }], ['es', 'cambia al amigo y que sea picante', { voice: 'friend', attitude: 'spicy' }],
+    ['fr', 'passe au coach', { voice: 'coach' }], ['fr', 'mets la voix taquine', { voice: 'roaster' }], ['fr', 'voix masculine', { gender: 'male' }],
+    ['fr', 'voix neutre', { voice: 'plain' }], ['fr', 'sans blagues', { voice: 'plain' }], ['fr', 'sois plus gentil', { attitude: 'nice' }],
+    ['de', 'wechsle zum Coach', { voice: 'coach' }], ['de', 'nimm den Spötter', { voice: 'roaster' }], ['de', 'männliche Stimme', { gender: 'male' }],
+    ['de', 'schlichte Stimme', { voice: 'plain' }], ['de', 'keine Witze', { voice: 'plain' }], ['de', 'sei netter', { attitude: 'nice' }], ['de', 'sei freundlicher', { attitude: 'nice' }],
+    ['it', 'passa all’allenatore', { voice: 'coach' }], ['it', 'metti il burlone', { voice: 'roaster' }], ['it', 'voce maschile', { gender: 'male' }],
+    ['it', 'voce semplice', { voice: 'plain' }], ['it', 'niente battute', { voice: 'plain' }], ['it', 'sii più gentile', { attitude: 'nice' }],
+    ['ja', 'コーチにして', { voice: 'coach' }], ['ja', 'ツッコミ役に変えて', { voice: 'roaster' }], ['ja', '男性の声', { gender: 'male' }],
+    ['ja', 'そのままにして', { voice: 'plain' }], ['ja', '冗談なし', { voice: 'plain' }], ['ja', 'もっとやさしくして', { attitude: 'nice' }], ['ja', '辛口でお願い', { attitude: 'spicy' }],
+    ['ko', '코치로 바꿔줘', { voice: 'coach' }], ['ko', '농담꾼 목소리로 해줘', { voice: 'roaster' }], ['ko', '남성 목소리', { gender: 'male' }],
+    ['ko', '기본 목소리', { voice: 'plain' }], ['ko', '농담 금지', { voice: 'plain' }], ['ko', '더 다정하게 말해줘', { attitude: 'nice' }],
+    ['zh', '换成教练', { voice: 'coach' }], ['zh', '切换到吐槽担当', { voice: 'roaster' }], ['zh', '男声', { gender: 'male' }],
+    ['zh', '平实语气', { voice: 'plain' }], ['zh', '别开玩笑', { voice: 'plain' }], ['zh', '温和一点', { attitude: 'nice' }],
+  ])('%s: %s', (language, text, expected) => {
+    const [r] = parseEntries(text, ctx(language));
+    expect([r.kind, r.command]).toEqual(['command', expected]);
+  });
+  it.each([
+    ['es', 'cena con un amigo'], ['es', 'pagué al entrenador 60'], ['es', 'comida picante 14'], ['es', 'regalo para una amiga veinticinco'],
+    ['fr', 'dîner avec un ami'], ['fr', 'curry piquant 14'], ['fr', 'cadeau pour une amie'],
+    ['de', 'Abendessen mit einem Freund'], ['de', 'scharfe Nudeln 14'], ['de', 'Trainer bezahlt 60'],
+    ['it', 'cena con un amico'], ['it', 'pizza piccante 9'], ['it', 'regalo per un’amica'],
+    ['ja', '友だちとランチ'], ['ja', 'コーチ代 5000円'], ['ja', '辛口カレー 900円'],
+    ['ko', '친구랑 저녁'], ['ko', '코치 레슨비 5만원'], ['ko', '매콤한 떡볶이 5000원'],
+    ['zh', '和朋友吃饭'], ['zh', '教练费 300'], ['zh', '朋友生日礼物'],
+  ])('%s: "%s" is not about the voice', (language, text) => {
+    expect(parseEntries(text, ctx(language))[0].kind).not.toBe('command');
+  });
+  it('has a greeting for every voice in every language the app speaks, and none in one it does not', () => {
     for (const v of ['plain', 'friend', 'coach', 'roaster'] as const) {
-      expect(greeting(v, 'en', () => 0)!.length).toBeGreaterThan(5);
-      expect(greeting(v, 'de')).toBeNull();
+      for (const l of ['en', 'es', 'fr', 'de', 'it', 'ja', 'ko', 'zh']) expect(greeting(v, l, () => 0)!.length).toBeGreaterThan(3);
+      expect(greeting(v, 'pt')).toBeNull();
     }
   });
 });

@@ -74,9 +74,9 @@ export default function HomeScreen() {
     dismiss();
     setToast(msg);
     setToastLine(line ?? null);
-    // The voices speak English only, and only under the same rule as answers to questions.
+    // The voice's line is read aloud in the app's language, under the same rule as answers to questions.
     const mode = settings?.answerMode ?? 'auto';
-    if (line && (mode === 'speak' || (mode === 'auto' && lastSource === 'voice'))) speak(line, 'en', settings?.voiceGender ?? 'female');
+    if (line && (mode === 'speak' || (mode === 'auto' && lastSource === 'voice'))) speak(line, language, settings?.voiceGender ?? 'female');
     // A while after the save, never over the toast: the one-time question about a rating, when it is due.
     setTimeout(() => { useAppStore.getState().maybeAskForReview().catch(() => {}); }, 4000);
   };

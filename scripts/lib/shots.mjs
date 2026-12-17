@@ -151,15 +151,14 @@ function readLocaleString(source, key) {
 }
 
 /**
- * What `restoreScenario` clicks, in one language: pass the result as its `strings`. Onboarding has its
- * two voice pages in English only; in every other language the last page's button finishes it (on the
- * web build that button reads `done`).
+ * What `restoreScenario` clicks, in one language: pass the result as its `strings`. Onboarding ends with
+ * the two voice pages in every language the voices speak, which is all eight.
  */
 export function restoreStrings(lang) {
   const t = localeStrings(lang);
   return {
     next: t('next'), fullBackup: t('fullBackup'), restoreButton: t('restoreButton'),
-    ...(lang === 'en' ? { start: t('start'), noVoice: t('onboardVoiceNo') } : { finish: t('done') }),
+    start: t('start'), noVoice: t('onboardVoiceNo'),
   };
 }
 

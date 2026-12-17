@@ -33,6 +33,7 @@ OnlyBudget trouve le montant, s’il s’agit d’une entrée ou d’une sortie,
 - Dites aussi ce que vous voulez faire : « mets en pause netflix », « mets mon plan courses à 400 », « la même chose », « partage 60 entre courses et maison », « marque l’objectif voyage comme atteint »
 - Un budget par mois civil ou d’une paie à la suivante, avec un montant « à dépenser jusqu’à la paie » qui met les factures de côté
 - L’import de relevés : un PDF ou un CSV de votre banque ou de votre carte, lu sur votre téléphone, chaque ligne montrée avant tout enregistrement
+- Une voix qui vous répond, si vous le voulez : Ami, Coach ou Taquin ajoute une phrase après chaque opération. Elle taquine le café, jamais vous, et se tait devant le loyer et les factures
 - Des comptes facultatifs que vous nommez vous-même (espèces, compte courant, une carte), chacun avec son solde : « déjeuner 12 en espèces », « quel est mon solde ? ». Jamais reliés à une banque
 - Les tickets sans rien taper : scannez le texte avec le clavier de votre téléphone ou collez-le, et l’app repère le total, le magasin et la date
 - Des rappels que vous réglez vous-même. L’app ne vous envoie jamais de notification de son propre chef

@@ -33,6 +33,7 @@ OnlyBudget saca el importe, si el dinero entra o sale, la categoría y la fecha,
 - Di también lo que quieres hacer: «pausa netflix», «pon mi plan de supermercado en 400», «lo mismo», «divide 60 entre supermercado y hogar», «marca la meta del viaje como conseguida»
 - Presupuesta por mes natural o de un día de cobro al siguiente, con una cifra «para gastar hasta el día de cobro» que deja aparte las facturas
 - Importar extractos: un PDF o un CSV de tu banco o de tu tarjeta, leído en tu teléfono, con cada línea a la vista antes de guardar nada
+- Una voz que te contesta, si quieres: Amigo, Entrenador o Bromista añade una frase después de cada movimiento. Se mete con el café, nunca contigo, y calla ante el alquiler y las facturas
 - Cuentas opcionales que nombras tú (efectivo, cuenta corriente, una tarjeta), cada una con su saldo: «almuerzo 12 con efectivo», «¿cuál es mi saldo?». Nunca vinculadas a un banco
 - Tickets sin teclear: escanea el texto con el teclado de tu teléfono o pégalo, y la app saca el total, la tienda y la fecha
 - Recordatorios que pones tú. La app nunca te avisa por su cuenta

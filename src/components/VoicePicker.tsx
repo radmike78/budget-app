@@ -3,9 +3,8 @@ import { Pressable, View } from 'react-native';
 import type { Attitude, Voice, VoiceGender } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
 import { radius, spacing, useTheme } from '@/theme';
-import { useLanguageCode, useT } from '@/i18n';
-import { formatMoney } from '@/lib/money';
-import { sampleLine } from '@/lib/personas';
+import { useLanguageCode, useMoney, useT } from '@/i18n';
+import { amountScale, personasAvailable, sampleLine } from '@/lib/personas';
 import { speak } from '@/lib/speak';
 import { Button, Card, Row, Segmented, Text } from '@/components/ui';
 
@@ -17,6 +16,7 @@ export function VoicePicker({ compact = false }: { compact?: boolean }) {
   const { colors } = useTheme();
   const t = useT();
   const languageCode = useLanguageCode();
+  const money = useMoney();
   const settings = useAppStore((s) => s.settings);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const [seed, setSeed] = useState(0);
@@ -24,9 +24,9 @@ export function VoicePicker({ compact = false }: { compact?: boolean }) {
   const attitude = settings?.attitude ?? 'playful';
   const gender = settings?.voiceGender ?? 'female';
   const currency = settings?.currency ?? 'USD';
-  // The voices' lines exist in English only. In any other app language the choice is not shown at all, rather
-  // than offered and then silent; the spoken voice for answers is a setting in every language.
-  const personasHere = languageCode === 'en';
+  // A language the voices have no lines for is not shown the choice at all, rather than offered it and then
+  // met with silence; the spoken voice for answers is a setting in every language.
+  const personasHere = personasAvailable(languageCode);
 
   const personas: { value: Voice; label: string; desc: string }[] = [
     { value: 'friend', label: t.voiceFriend, desc: t.voiceDescFriend },
@@ -35,7 +35,7 @@ export function VoicePicker({ compact = false }: { compact?: boolean }) {
     { value: 'plain', label: t.voicePlain, desc: t.voiceDescPlain },
   ];
   const example = useMemo(
-    () => sampleLine({ voice, attitude, language: languageCode }, (n) => formatMoney(n, currency, { compact: true })),
+    () => sampleLine({ voice, attitude, language: languageCode }, (n) => money(n, { compact: true }), Math.random, t.categoryNames.dining, amountScale(currency)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [voice, attitude, languageCode, currency, seed],
   );
@@ -85,8 +85,8 @@ export function useVoiceSummary(): string {
   const settings = useAppStore((s) => s.settings);
   const languageCode = useLanguageCode();
   if (!settings) return '';
-  // Outside English only the spoken voice is a choice.
-  if (languageCode !== 'en') return settings.voiceGender === 'male' ? t.voiceMale : t.voiceFemale;
+  // Where the voices have no lines only the spoken voice is a choice.
+  if (!personasAvailable(languageCode)) return settings.voiceGender === 'male' ? t.voiceMale : t.voiceFemale;
   const voice = { plain: t.voicePlain, friend: t.voiceFriend, coach: t.voiceCoach, roaster: t.voiceRoaster }[settings.voice];
   const attitude = { nice: t.attitudeNice, playful: t.attitudePlayful, spicy: t.attitudeSpicy }[settings.attitude];
   const gender = settings.voiceGender === 'male' ? t.voiceMale : t.voiceFemale;

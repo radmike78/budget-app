@@ -4,6 +4,7 @@ import type { TxType, Frequency } from '@/types';
 import type { ReminderPack } from './reminderRules';
 import type { QuestionPack } from './questionRules';
 import type { AccountPack } from './accountRules';
+import type { VoiceControl } from './commandRules';
 
 export interface DateRule {
   re: RegExp;
@@ -113,6 +114,8 @@ export interface LanguagePack {
   question: QuestionPack;
   /** Fixing the last entry by voice: "actually it was 14", "make that dining", "delete that". */
   correction?: CorrectionPack;
+  /** Changing the talking voice by saying so: "cambia al entrenador", "voz masculina", "más amable". English has its own in `commandRules.ts`. */
+  voiceControl?: VoiceControl;
   /** Accounts said in a sentence ("with cash", "from checking") and the balance question. Read only when the person keeps accounts. */
   account?: AccountPack;
 }
