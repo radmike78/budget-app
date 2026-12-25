@@ -102,7 +102,7 @@ describe('a currency said out loud that is not the app’s', () => {
     expect(parseInput('ランチに1200円使った', ctx('USD', 'ja'))).toMatchObject({ amount: 1200, currency: 'JPY' });
     expect(parseInput('ランチに1200円使った', ctx('JPY', 'ja')).currency).toBeUndefined();
     expect(parseInput('spent 12 on lunch', ctx('USD')).currency).toBeUndefined();
-    // The old hint said the number was kept in the app's currency; the card now asks what it came to instead.
+    // An entry gets no hint: its card asks what it came to instead. (Goals still get the hint: `fx.test.ts`.)
     expect(parseInput('20 euros groceries', ctx('USD')).hints).not.toContain('hint.currencyDiffers');
   });
 });

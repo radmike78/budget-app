@@ -378,7 +378,7 @@ export function useEntryFlow() {
 
 
   /** One tap on a frequent entry: the same card as a typed sentence, dated today, still saved by the person. */
-  const prefill = useCallback((entry: { note: string | null; categoryId: string | null; amount: number }) => {
+  const prefill = useCallback((entry: { note: string | null; categoryId: string | null; amount: number; currency?: string | null }) => {
     if (useAppStore.getState().license?.state === 'ended') { setPending(null); setPendingMany(null); setBlocked(true); return; }
     setAnswer(null);
     setBlocked(false);
@@ -388,6 +388,7 @@ export function useEntryFlow() {
       kind: 'transaction', raw: entry.note ?? '', amount: entry.amount, type: 'expense', typeConfidence: 1, categoryId: entry.categoryId, categoryConfidence: 1,
       note: entry.note, occurredAt: today(), dateExplicit: false, goalName: null, goalKind: 'saving', targetDate: null, goalId: null,
       reminderText: null, reminderTime: null, reminderRepeat: 'none', question: null, command: null, correction: null, repeat: null, confidence: 1, needsReview: false, hints: [],
+      ...(entry.currency ? { currency: entry.currency } : null),
     });
   }, []);
 
@@ -472,7 +473,9 @@ export function useEntryFlow() {
         const singular = target && target.length > 3 && /s$/i.test(target) ? target.replace(/s$/i, '') : null;
         const hit = target ? recentRows.find((tx) => matches(tx, target)) ?? (singular ? recentRows.find((tx) => matches(tx, singular)) : undefined) : recentRows[0];
         if (!hit) { await sayBack(t.againNone); return; }
-        prefill({ note: hit.note, categoryId: hit.categoryId, amount: hit.amount });
+        // The same thing again is the same price where it was paid: an entry in another currency opens in it, at the rate kept now.
+        const paidIn = hit.origAmount != null ? otherCurrency(hit.origCurrency, store.settings?.currency ?? 'USD') : null;
+        prefill(paidIn && hit.origAmount != null ? { note: hit.note, categoryId: hit.categoryId, amount: hit.origAmount, currency: paidIn } : { note: hit.note, categoryId: hit.categoryId, amount: hit.amount });
         return;
       }
       if (cmd.help) { await sayBack(t.helpHint, { label: t.openHelp, href: '/settings/help' }); return; }

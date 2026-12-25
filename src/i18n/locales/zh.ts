@@ -117,6 +117,7 @@ export const zh: LocaleDef = {
       'hint.goalName': '这个目标是为了什么？',
       'hint.goalNoDate': '还没有目标日期。可以加一个，也可以先不设。',
       'hint.goalPace': '这是每月或每周的金额，不是总数。你一共想存多少？',
+      'hint.currencyDiffers': '听起来像是另一种货币。金额按所说保存，使用应用的货币。',
       'hint.contributionAmount': '存入了多少？',
       'hint.stillNoAmount': '还是没有找到金额。',
       'hint.assistUnavailable': '智能辅助暂时不可用，请检查一下各项内容。',

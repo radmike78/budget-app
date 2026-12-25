@@ -117,6 +117,7 @@ export const ja: LocaleDef = {
       'hint.goalName': 'この目標は何のためですか？',
       'hint.goalNoDate': '目標日はまだありません。設定しても、なしのままでも大丈夫です。',
       'hint.goalPace': 'それは月ごと・週ごとの金額で、合計ではありません。合計でいくら貯めたいですか？',
+      'hint.currencyDiffers': '別の通貨のように聞こえました。金額はそのまま、アプリの通貨で保存されます。',
       'hint.contributionAmount': 'いくら入れましたか？',
       'hint.stillNoAmount': 'やはり金額が見つかりません。',
       'hint.assistUnavailable': 'スマート補助が今は使えないので、各項目を確認してください。',

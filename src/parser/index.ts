@@ -98,6 +98,12 @@ export interface ParseContext {
 }
 
 /** Hint identifiers; the UI maps these to translated sentences. */
+/** The currency a sentence names when it is not the app's own (`ctx.currency`), else null. */
+function otherCurrencySaid(raw: string, ctx: { currency?: string }): string | null {
+  const said = ctx.currency ? spokenCurrency(raw, ctx.currency) : null;
+  return said && said !== ctx.currency ? said : null;
+}
+
 export const HINT = {
   noAmount: 'hint.noAmount',
   multipleNumbers: 'hint.multipleNumbers',
@@ -109,6 +115,7 @@ export const HINT = {
   goalName: 'hint.goalName',
   goalNoDate: 'hint.goalNoDate',
   goalPace: 'hint.goalPace',
+  currencyDiffers: 'hint.currencyDiffers',
   reminderText: 'hint.reminderText',
   reminderTime: 'hint.reminderTime',
   reminderDate: 'hint.reminderDate',
@@ -694,6 +701,8 @@ function parseGoal(afterLead: string, raw: string, ctx: ParseContext, pack: Lang
   if (!r.amount) r.hints.push(paced ? HINT.goalPace : debt ? HINT.debtAmount : HINT.goalAmount);
   if (!r.goalName) r.hints.push(HINT.goalName);
   if (!r.targetDate) r.hints.push(HINT.goalNoDate);
+  // A goal is kept in the app's own currency: "save 500 euros" into a dollar budget is told so.
+  if (r.amount && otherCurrencySaid(raw, ctx)) r.hints.push(HINT.currencyDiffers);
   r.needsReview = !r.amount || !r.goalName;
   return r;
 }
@@ -754,6 +763,8 @@ export function parseInput(input: string, ctx: ParseContext): ParseResult {
       r.confidence = r.amount ? 0.9 : 0.3;
       r.needsReview = !r.amount;
       if (!r.amount) r.hints.push(HINT.contributionAmount);
+      // Money toward a goal moves the goal by the same number, so it stays in the app's currency, and says so.
+      else if (otherCurrencySaid(raw, ctx)) r.hints.push(HINT.currencyDiffers);
       return r;
     }
   }
@@ -837,8 +848,8 @@ export function parseInput(input: string, ctx: ParseContext): ParseResult {
     if (r.categoryConfidence < 0.5) r.hints.push(HINT.unsureCategory);
     if (typeConfidence < 0.7) r.hints.push(type === 'expense' ? HINT.assumedExpense : HINT.assumedIncome);
     // "20 euros on groceries" into a dollar budget: the number is kept as said, and the card asks what it came to.
-    const said = ctx.currency ? spokenCurrency(raw, ctx.currency) : null;
-    if (said && said !== ctx.currency) r.currency = said;
+    const said = otherCurrencySaid(raw, ctx);
+    if (said) r.currency = said;
   }
   r.confidence = Math.max(0, Math.min(1, r.confidence));
   r.needsReview = !r.amount || r.confidence < 0.55;
@@ -1010,11 +1021,14 @@ function parseAgain(raw: string, pack: LanguagePack): VoiceCommand | null {
 function parseSplit(raw: string, ctx: ParseContext, pack: LanguagePack): ParseResult[] | null {
   const text = prepare(raw, pack);
   if (!text) return null;
+  // "split 60 euros between groceries and household": the currency was said once, for the whole purchase.
+  const said = otherCurrencySaid(raw, ctx);
   const build = (note: string | null, parts: { amount: number; words: string }[]): ParseResult[] | null => {
     if (parts.length < 2 || parts.some((p) => !(p.amount > 0))) return null;
     return parts.map((p) => {
       const r = parseInput(`${p.amount} ${p.words}`.trim(), ctx);
       r.kind = 'transaction';
+      if (said) r.currency = said;
       r.amount = p.amount;
       r.raw = raw;
       // The purchase names the entry; the part's words name the category and stay in the note only when they are not one.

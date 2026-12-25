@@ -117,6 +117,7 @@ export const ko: LocaleDef = {
       'hint.goalName': '이 목표는 무엇을 위한 건가요?',
       'hint.goalNoDate': '아직 목표 날짜가 없어요. 추가해도 되고, 비워 둬도 됩니다.',
       'hint.goalPace': '그건 한 달이나 한 주에 넣을 금액이지 총액이 아니에요. 모두 얼마를 모으고 싶으세요?',
+      'hint.currencyDiffers': '다른 통화처럼 들렸어요. 금액은 말한 그대로 앱의 통화로 저장돼요.',
       'hint.contributionAmount': '얼마를 넣었나요?',
       'hint.stillNoAmount': '여전히 금액을 찾지 못했어요.',
       'hint.assistUnavailable': '스마트 보조를 지금 사용할 수 없어요. 항목을 확인해 주세요.',

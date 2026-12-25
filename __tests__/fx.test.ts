@@ -194,6 +194,24 @@ describe('the parser carries the currency and never converts', () => {
     expect(many).toHaveLength(2);
     for (const e of many) expect(e.currency).toBe('EUR');
   });
+  it('a purchase split across categories says its currency once, and every part carries it', () => {
+    const parts = parseEntries('split 60 euros between groceries and household', ctx('USD'));
+    expect(parts).toHaveLength(2);
+    for (const e of parts) expect(e).toMatchObject({ kind: 'transaction', amount: 30, currency: 'EUR' });
+    for (const e of parseEntries('split 60 between groceries and household', ctx('USD'))) expect(e.currency).toBeUndefined();
+  });
+  it('a goal and money toward one stay in the app’s currency and say so', () => {
+    const goal = parseInput('goal: save 500 euros for a trip by December', ctx('USD'));
+    expect(goal).toMatchObject({ kind: 'goal', amount: 500 });
+    expect(goal.hints).toContain('hint.currencyDiffers');
+    expect(parseInput('goal: save 500 for a trip by December', ctx('USD')).hints).not.toContain('hint.currencyDiffers');
+    const goals = [{ id: 'g1', name: 'Trip', kind: 'saving' as const, targetAmount: 500, currentAmount: 0, targetDate: null, createdAt: '2026-10-01T00:00:00.000Z', completed: false }];
+    const toward = parseInput('add 50 euros to the trip', { ...ctx('USD'), goals });
+    expect(toward).toMatchObject({ kind: 'contribution', amount: 50 });
+    expect(toward.currency).toBeUndefined();
+    expect(toward.hints).toContain('hint.currencyDiffers');
+    expect(parseInput('add 50 to the trip', { ...ctx('USD'), goals }).hints).not.toContain('hint.currencyDiffers');
+  });
   it('a goal, a question and an entry in the app’s own currency carry none', () => {
     expect(parseInput('goal: save 500 euros for a trip by December', ctx('USD')).currency).toBeUndefined();
     expect(parseInput('how much did I spend on lunch this week', ctx('USD')).currency).toBeUndefined();
@@ -255,6 +273,16 @@ describe('rules the code keeps', () => {
     const repo = read('src/db/repositories.ts');
     expect(repo).toContain('orig_amount = ?, orig_currency = ? WHERE id = ?');
     expect(repo).not.toMatch(/orig_currency = '\$\{|orig_amount = \$\{/);
+  });
+  it('"same again" opens an entry paid in another currency the way it was paid, and History finds it by what was paid', () => {
+    const flow = read('src/components/useEntryFlow.ts');
+    expect(flow).toContain('amount: hit.origAmount, currency: paidIn }');
+    const repo = read('src/db/repositories.ts');
+    expect(repo).toContain("(orig_amount IS NOT NULL AND printf('%.2f', orig_amount) LIKE ? ESCAPE");
+    expect(repo).toContain('params.push(like, like, like, like, like);');
+  });
+  it('every language still has the words for a goal said in another currency', () => {
+    for (const lang of ['en', 'es', 'fr', 'de', 'it', 'ja', 'ko', 'zh']) expect(read(`src/i18n/locales/${lang}.ts`)).toContain("'hint.currencyDiffers'");
   });
   it('the card saves what it came to and remembers the rate only after a save', () => {
     const card = read('src/components/ConfirmationCard.tsx');
