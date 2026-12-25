@@ -117,6 +117,7 @@ export const es: LocaleDef = {
       'hint.goalName': '¿Para qué es esta meta?',
       'hint.goalNoDate': 'Sin fecha objetivo por ahora. Puedes añadir una o dejarla abierta.',
       'hint.goalPace': 'Eso es una cantidad por mes o por semana, no el total. ¿Cuánto quieres ahorrar en total?',
+      'hint.currencyDiffers': 'Sonó como otra moneda. El importe se guarda tal cual, en la moneda de la app.',
       'hint.contributionAmount': '¿Cuánto has añadido?',
       'hint.stillNoAmount': 'Sigo sin encontrar un importe.',
       'hint.assistUnavailable': 'La ayuda inteligente no está disponible ahora; revisa los campos.',

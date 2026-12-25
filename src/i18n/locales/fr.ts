@@ -117,6 +117,7 @@ export const fr: LocaleDef = {
       'hint.goalName': 'À quoi sert cet objectif ?',
       'hint.goalNoDate': 'Pas encore de date cible. Vous pouvez en ajouter une, ou laisser ouvert.',
       'hint.goalPace': 'C’est un montant par mois ou par semaine, pas le total. Combien voulez-vous épargner en tout ?',
+      'hint.currencyDiffers': 'On dirait une autre devise. Le montant est gardé tel quel, dans la devise de l’app.',
       'hint.contributionAmount': 'Combien avez-vous ajouté ?',
       'hint.stillNoAmount': 'Je ne trouve toujours pas de montant.',
       'hint.assistUnavailable': 'L’assistance intelligente n’est pas disponible pour le moment, vérifiez les champs.',

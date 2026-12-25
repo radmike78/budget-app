@@ -213,8 +213,9 @@ function filterTransactions(q: TransactionQuery): { where: string; params: (stri
     // An amount is found by its digits ("12.5" finds 12.50). Words with no digit in them cannot match one,
     // so the two amount tests are left out and every row is read half as often.
     if (/\d/.test(q.search)) {
-      where.push("(note LIKE ? ESCAPE '\\' OR raw_input LIKE ? ESCAPE '\\' OR CAST(amount AS TEXT) LIKE ? ESCAPE '\\' OR printf('%.2f', amount) LIKE ? ESCAPE '\\')");
-      params.push(like, like, like, like);
+      // What was paid in another currency is found the same way ("20" finds the entry paid as 20 euros).
+      where.push("(note LIKE ? ESCAPE '\\' OR raw_input LIKE ? ESCAPE '\\' OR CAST(amount AS TEXT) LIKE ? ESCAPE '\\' OR printf('%.2f', amount) LIKE ? ESCAPE '\\' OR (orig_amount IS NOT NULL AND printf('%.2f', orig_amount) LIKE ? ESCAPE '\\'))");
+      params.push(like, like, like, like, like);
     } else {
       where.push("(note LIKE ? ESCAPE '\\' OR raw_input LIKE ? ESCAPE '\\')");
       params.push(like, like);
