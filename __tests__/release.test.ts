@@ -67,6 +67,16 @@ describe('release switches', () => {
     expect(read('docs/PRIVACY.md')).toMatch(/switched off in the code\s+for this release/);
     expect(read('docs/PRIVACY.md')).not.toMatch(/api\.anthropic\.com/);
   });
+  it('the app fetches no code after it is installed: no update server is configured and the update library is not a dependency', () => {
+    // Without an update address the native side is built with updates switched off (checked in the release
+    // APK: `expo.modules.updates.ENABLED` is false), so what the stores reviewed is what runs.
+    const app = JSON.parse(read('app.json')).expo;
+    expect(app.updates?.url).toBeUndefined();
+    expect(app.updates?.enabled ?? false).toBe(false);
+    expect(app.runtimeVersion).toBeUndefined();
+    const pkg = JSON.parse(read('package.json'));
+    expect(Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })).not.toContain('expo-updates');
+  });
   it('with Smart parsing off, the bundler leaves its model SDK out of the app', () => {
     const metro = read('metro.config.js');
     expect(metro).toContain("moduleName === '@anthropic-ai/sdk'");
