@@ -100,6 +100,13 @@ The web walkthrough cannot reach any of these.
   `adb shell bmgr backupnow app.onlybudget`, uninstall, install again and check the first page offers the
   copy (`adb shell bmgr restore app.onlybudget` forces it on a build not installed from Play). With the
   setting off, the same steps must offer nothing.
+- Android: add the "What's left" widget to the home screen. It shows the number Today leads with; add an
+  entry and leave the app, and the number follows within a moment. Turn the app lock on: the widget shows no
+  number. Change the phone between light and dark: the widget follows. Its Speak and Type buttons open the
+  entry bar. Resize it to one row and check nothing is cut off badly.
+- Say "20 euros on lunch" (or a currency that is not the app's). The card asks what it came to; save it, say
+  another one, and check it is filled in at the same rate. Turn on a trip currency under Settings → Other
+  currencies, log a plain entry, and check Today's totals stay in the app's own currency.
 - Erase everything from Settings, then confirm the app is genuinely empty.
 - Rotate to landscape, raise the system font size to its largest, turn on
   reduced motion, and run VoiceOver or TalkBack over the Today screen.
